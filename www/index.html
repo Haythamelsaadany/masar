@@ -177,13 +177,13 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
     <div style="display:flex;gap:8px;margin-top:8px"><button class="go" id="ttSave" style="padding:10px">حفظ المفتاح</button><button class="ghost" id="ttDel" style="padding:10px 14px">مسح</button></div></div>
   <div class="opt"><div>🅿 احفظ مكان ركنة العربية هنا<small>بيتحفظ لوحده كمان لما توصل</small></div><button class="ghost" id="btnPark" style="padding:8px 12px">احفظ</button></div>
   <button class="go" id="btnDemo" style="width:100%;margin-top:14px;background:var(--orange)">🚗 جولة تجريبية (من غير GPS)</button>
-  <div class="copy">مسار — الإصدار 2.5<br>© 2026 Techno Logic — Haytham Elsaadany<br>01223999366 · 01066774623<br>بيانات الخريطة © OpenStreetMap · CARTO · OSRM · TomTom</div>
+  <div class="copy">مسار — الإصدار 2.6<br>© 2026 Techno Logic — Haytham Elsaadany<br>01223999366 · 01066774623<br>بيانات الخريطة © OpenStreetMap · CARTO · OSRM · TomTom</div>
 </div>
 <div id="toast"></div>
 
 <div id="splash"><div style="font-size:70px">🧭</div><h1>مسار</h1><p>3 طرق تختار منهم، وتسألني بصوتك، وبلاغات الناس على الطريق، وتقرير بعد كل رحلة</p>
   <button id="btnStart">ابدأ</button><button class="demo" id="btnStartDemo">جولة تجريبية</button>
-  <p style="font-size:11px;margin-top:20px;opacity:.7">© 2026 Techno Logic — Haytham Elsaadany</p><p style="font-size:15px;font-weight:800;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 14px">الإصدار 2.5</p></div>
+  <p style="font-size:11px;margin-top:20px;opacity:.7">© 2026 Techno Logic — Haytham Elsaadany</p><p style="font-size:15px;font-weight:800;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 14px">الإصدار 2.6</p></div>
 
 <script src="lib/leaflet/leaflet.js"></script>
 <script src="config.js"></script>
@@ -291,9 +291,15 @@ async function fetchIncidents(b){if(!TT)return;try{
   for(const inc of j.incidents||[]){const p=inc.properties,t=TT_CAT[p.iconCategory];if(!t)continue;let c=inc.geometry.coordinates;if(inc.geometry.type==="LineString")c=c[Math.floor(c.length/2)];
     INC["tt"+p.id]={t,lat:c[1],lng:c[0],ts:p.startTime?Date.parse(p.startTime):Date.now(),src:"tomtom",desc:(p.events||[]).map(e=>e.description).join("، "),road:[p.from,p.to].filter(Boolean).join(" ← "),delay:p.delay||0,up:0,down:0}}
   incAt=Date.now();drawReports()}catch(e){console.warn("incidents",e)}}
+let camAt=null;
+async function fetchCameras(c){if(camAt&&dist(camAt,c)<10000)return;camAt=c;
+  try{const j=await (await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(`[out:json][timeout:20];(node["highway"="speed_camera"](around:25000,${c[0]},${c[1]});node["enforcement"="maxspeed"](around:25000,${c[0]},${c[1]}););out 300;`)})).json();
+    for(const e of j.elements||[])INC["osm"+e.id]={t:"radar",lat:e.lat,lng:e.lon,ts:Date.now(),src:"osm",desc:"رادار ثابت"+(e.tags&&e.tags.maxspeed?` — حد السرعة ${e.tags.maxspeed}`:""),road:"",up:0,down:0};drawReports()}catch(e){camAt=null}}
 function allReports(){const out=[];for(const [id,r] of Object.entries(DB.reports))if(alive(r))out.push([id,r]);for(const [id,r] of Object.entries(INC))out.push([id,r]);return out}
-function drawReports(){repLayer.clearLayers();
-  for(const [id,r] of allReports()){const T=TYPES[r.t];
+let typing=false;
+function drawReports(){if(typing)return;repLayer.clearLayers();const c=me||[map.getCenter().lat,map.getCenter().lng];
+  const near=allReports().map(x=>[x,dist(c,[x[1].lat,x[1].lng])]).filter(([x,d])=>d<12000||(R0&&distToLine([x[1].lat,x[1].lng],R0.pts)<100)).sort((a,b)=>a[1]-b[1]).slice(0,80);
+  for(const [[id,r]] of near){const T=TYPES[r.t];
     const m=L.marker([r.lat,r.lng],{icon:L.divIcon({className:"",html:`<div class="rep${r.src?" tt":""}" style="background:${T.col}"><i>${T.ic}</i></div>`,iconSize:[42,42],iconAnchor:[21,42]})}).addTo(repLayer);
     m.on("click",()=>openInfo(id))}}
 function drawDrivers(){drvLayer.clearLayers();for(const [u,d] of Object.entries(DB.drivers)){if(u===UID||Date.now()-d.ts>5*60000)continue;
@@ -307,7 +313,7 @@ function report(t){if(!me){toast("مستني الـ GPS يحدد مكانك…")
 $("repGrid").onclick=e=>{const b=e.target.closest(".rt");if(!b)return;if(report(b.dataset.t)){closeSheets();say(`شكراً، تم تسجيل ${TYPES[b.dataset.t].name}`)}};
 let infoId=null;
 function openInfo(id){const r=DB.reports[id]||INC[id];if(!r)return;infoId=id;const T=TYPES[r.t];$("infTitle").textContent=`${T.ic} ${T.name}`;
-  $("infSub").innerHTML=r.src?`${esc(r.desc||"")}<br>${esc(r.road||"")}${r.delay?` · تأخير ${fmtMin(r.delay)}`:""}<br><small>المصدر: TomTom (بيانات لحظية)</small>`
+  $("infSub").innerHTML=r.src?`${esc(r.desc||"")}<br>${esc(r.road||"")}${r.delay?` · تأخير ${fmtMin(r.delay)}`:""}<br><small>المصدر: ${r.src==="osm"?"OpenStreetMap":"TomTom (بيانات لحظية)"}</small>`
     :`${ago(r.ts)}${me?" · على بعد "+fmtD(dist(me,[r.lat,r.lng])):""} · 👍 ${r.up||0} · 👎 ${r.down||0}`;
   $("infBtns").style.display=r.src?"none":"flex";openSheet("shInfo")}
 $("infYes").onclick=()=>{DB.vote(infoId,true);closeSheets();toast("👍 شكراً على التأكيد")};
@@ -396,22 +402,30 @@ function analyze(routes){
 
 /* ================= search, voice & route choice ================= */
 let searchT=0;
-$("q").addEventListener("input",()=>{clearTimeout(searchT);const q=$("q").value.trim();if(q.length<2){$("results").style.display="none";return}searchT=setTimeout(()=>showSearch(q),450)});
+let lastQ="",searchCtl=null;
+$("q").addEventListener("input",()=>{clearTimeout(searchT);const q=$("q").value.trim();if(q.length<3){$("results").style.display="none";return}searchT=setTimeout(()=>{if(q!==lastQ)showSearch(q)},700)});
+$("q").addEventListener("focus",()=>{typing=true});$("q").addEventListener("blur",()=>{setTimeout(()=>{typing=false},300)});
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(searchT);showSearch($("q").value.trim())}});
 async function geocode(q){const c=me||[map.getCenter().lat,map.getCenter().lng];
   const url=`https://nominatim.openstreetmap.org/search?format=json&limit=7&countrycodes=eg&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c[1]-1},${c[0]+1},${c[1]+1},${c[0]-1}`;
-  return await (await fetch(url,{headers:{"Accept":"application/json"}})).json()}
-async function showSearch(q){try{const res=await geocode(q);
+  if(searchCtl)searchCtl.abort();searchCtl=new AbortController();const tm=setTimeout(()=>searchCtl.abort(),9000);
+  try{return await (await fetch(url,{headers:{"Accept":"application/json"},signal:searchCtl.signal})).json()}finally{clearTimeout(tm)}}
+async function showSearch(q){lastQ=q;try{const res=await geocode(q);if($("q").value.trim()!==q&&document.activeElement===$("q"))return;
     $("results").innerHTML=res.length?res.map((r,i)=>`<button data-i="${i}">${esc(r.display_name.split(",")[0])}<small>${esc(r.display_name.split(",").slice(1,4).join("،"))}</small></button>`).join(""):`<button disabled>مفيش نتايج</button>`;
     $("results").style.display="block";$("results").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;const r=res[+b.dataset.i];$("results").style.display="none";$("q").blur();
-      planRoute([+r.lat,+r.lon],r.display_name.split(",")[0])}}catch(e){toast("مفيش إنترنت أو البحث مش متاح")}}
+      planRoute([+r.lat,+r.lon],r.display_name.split(",")[0])}}catch(e){if(e.name!=="AbortError")toast("البحث اتأخر، جرّب تاني");lastQ=""}}
 
 /* ---- voice in ---- */
+const within=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),ms))]);
+let micBusy=false;
 async function listen(){
-  if(Cap.SpeechRecognition){try{const av=await Cap.SpeechRecognition.available();if(av.available){await Cap.SpeechRecognition.requestPermissions().catch(()=>{});
-    const r=await Cap.SpeechRecognition.start({language:"ar-EG",maxResults:3,prompt:"قول رايح فين، أو بلّغ عن حاجة",partialResults:false,popup:true});return (r.matches||[])[0]||""}}catch(e){console.warn(e)}}
+  if(Cap.SpeechRecognition){try{const av=await within(Cap.SpeechRecognition.available(),3000,{available:false});if(av.available){
+    const perm=await within(Cap.SpeechRecognition.requestPermissions(),15000,null);if(perm&&perm.speechRecognition==="denied"){toast("اسمح للميكروفون من إعدادات الموبايل");return ""}
+    try{if(Cap.TextToSpeech)await Cap.TextToSpeech.stop()}catch(e){}
+    const r=await within(Cap.SpeechRecognition.start({language:"ar-EG",maxResults:3,prompt:"قول رايح فين، أو بلّغ عن حاجة",partialResults:false,popup:true}),12000,{matches:[],timeout:1});
+    if(r.timeout){try{await Cap.SpeechRecognition.stop()}catch(e){}}return (r.matches||[])[0]||""}}catch(e){console.warn(e);try{await Cap.SpeechRecognition.stop()}catch(_){}}}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  return await new Promise(ok=>{const r=new SR();r.lang="ar-EG";r.maxAlternatives=1;r.onresult=e=>ok(e.results[0][0].transcript);r.onerror=()=>ok("");r.onend=()=>ok("");r.start()})}
+  return await within(new Promise(ok=>{const r=new SR();r.lang="ar-EG";r.maxAlternatives=1;r.onresult=e=>ok(e.results[0][0].transcript);r.onerror=()=>ok("");r.onend=()=>ok("");r.start()}),12000,"")}
 const norm=t=>t.replace(/[\u064B-\u0652]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").trim();
 const STOP=new Set(["عاوز","عايز","عاوزه","عايزه","نفسي","اروح","روح","نروح","وديني","وصلني","خدني","على","علي","الى","لحد","لغايه","امشي","نمشي","اطلع","ازاي","ازاى","ازي","طريق","اقرب","احسن","فين","يا","مسار","انا","ممكن","لو","سمحت","من","فضلك","المكان","عند","هو","ايه","يلا","بقى","دلوقتي","ل"]);
 const VREP=[[/حادث/,"accident"],[/(لجنه|كمين|بوليس|شرطه)/,"police"],[/رادار/,"radar"],[/(زحمه|واقف)/,"jam"],[/(مقفول|قافلين|اغلاق)/,"closed"],[/(مطب|حفره|خطر|عطلان)/,"hazard"]];
@@ -426,7 +440,7 @@ async function handleVoice(raw){const t=norm(raw);$("heard").textContent="🎤 "
   const q=words.join(" ");if(!q){say("مسمعتش المكان، قول تاني");return}
   $("q").value=q;try{const res=await geocode(q);if(!res.length){say(`مش لاقي ${q}، جرّب تقول اسم تاني`);showSearch(q);return}
     const r=res[0];await planRoute([+r.lat,+r.lon],r.display_name.split(",")[0],true)}catch(e){say("مفيش إنترنت دلوقتي")}}
-$("btnMic").onclick=async()=>{$("btnMic").classList.add("rec");const t=await listen();$("btnMic").classList.remove("rec");
+$("btnMic").onclick=async()=>{if(micBusy)return;micBusy=true;$("btnMic").classList.add("rec");let t="";try{t=await listen()}finally{micBusy=false;$("btnMic").classList.remove("rec")}
   if(t===null){toast("الجهاز مش بيدعم الكلام — اكتب المكان");$("q").focus();return}if(!t){toast("مسمعتش حاجة، جرّب تاني");return}handleVoice(t)};
 
 /* ---- route options ---- */
@@ -537,7 +551,9 @@ function startNav(){nav=true;curIdx=0;spokenStep={};offCount=0;follow=true;altLa
   $("routes").style.display="none";$("navbar").style.display="flex";$("top").style.display="none";$("chips").style.display="none";$("instr").style.display="flex";$("results").style.display="none";
   document.documentElement.style.setProperty("--sheet","84px");keepAwake(true);if(me)map.setView(me,17);
   if(TRIP.cur)TRIP.cur.dest=destName;
-  say(`يلا بينا${R0.roads[0]?" عن طريق "+R0.roads[0]:""}. المسافة ${sayD(R0.len)}`);updateNav()}
+  const on={};for(const [,r] of allReports())if(distToLine([r.lat,r.lng],R0.pts)<60)on[r.t]=(on[r.t]||0)+1;
+  const ann=Object.entries(on).filter(([t])=>t!=="hazard").map(([t,n])=>`${n>1?n+" ":""}${TYPES[t].name}`).join(" و ");
+  say(`يلا بينا${R0.roads[0]?" عن طريق "+R0.roads[0]:""}. المسافة ${sayD(R0.len)}${ann?`. على الطريق فيه ${ann}، وهنبهك قبلهم`:""}`);updateNav()}
 function endNav(cancel){nav=false;R0=null;ROUTES=[];altLayer.clearLayers();routeLine.setLatLngs([]);routeDone.setLatLngs([]);if(destMarker){destMarker.remove();destMarker=null}
   VIA=[];stopMarkers.clearLayers();$("routes").style.display="none";$("navbar").style.display="none";$("instr").style.display="none";$("top").style.display="flex";$("chips").style.display="flex";document.documentElement.style.setProperty("--sheet","0px");keepAwake(demo.on);follow=true}
 $("nEnd").onclick=()=>{endNav(true);say("تم إنهاء الطريق");finishTrip("ended")};
@@ -558,11 +574,14 @@ function updateNav(){if(!nav||!R0||!me)return;
   $("nInfo").textContent=`${fmtD(left)} · ${fmtMin(etaS)}`}
 
 /* ================= alerts ahead ================= */
-const warned={};let lastLimitWarn=0;
+const warned={};let lastLimitWarn=0,actx=null;
+function beep(n){if(!S.voice)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<(n||2);i++){const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.22;
+  o.type="square";o.frequency.value=i%2?1250:950;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.2)}}catch(e){}}
 function checkAhead(kmh){if(!me)return;
-  for(const [id,r] of allReports()){if(warned[id]||r.by===UID)continue;const p=[r.lat,r.lng],d=dist(me,p);
-    const ahead=kmh<8||angDiff(bearing(me,p),heading)<50;const range=kmh>70?900:kmh>30?600:300;
-    if(d<range&&ahead){warned[id]=1;const T=TYPES[r.t];showAlert(T.ic,`${T.name} قدامك`,`بعد ${fmtD(d)} · ${r.src?"TomTom":ago(r.ts)}`,T.col);vib([200,100,200]);say(`انتبه، ${T.name} بعد ${sayD(d)}`)}}
+  for(const [id,r] of allReports()){if(r.by===UID||warned[id]===2)continue;const p=[r.lat,r.lng],d=dist(me,p);if(d>1500)continue;
+    const onRoute=nav&&R0&&distToLine(p,R0.pts)<60;const ahead=kmh<8||onRoute||angDiff(bearing(me,p),heading)<50;const range=kmh>70?1200:kmh>30?800:400;
+    if(warned[id]===1){if(d<250&&ahead&&kmh>8&&(r.t==="radar"||r.t==="police"||r.t==="accident")){warned[id]=2;beep(3);vib([150,80,150,80,150]);const T=TYPES[r.t];showAlert(T.ic,`${T.name} قدامك دلوقتي`,`${fmtD(d)}`,T.col);say(r.t==="radar"?`الرادار قدامك، سرعتك ${Math.round(kmh)}`:`${T.name} قدامك دلوقتي، خلي بالك`)}continue}
+    if(d<range&&ahead){warned[id]=1;beep(2);const T=TYPES[r.t];showAlert(T.ic,`${T.name} قدامك`,`بعد ${fmtD(d)} · ${r.src==="tomtom"?"TomTom":r.src==="osm"?"رادار ثابت":ago(r.ts)}`,T.col);vib([200,100,200]);say(`انتبه، ${T.name} بعد ${sayD(d)}`)}}
   if(kmh>S.limit+3&&Date.now()-lastLimitWarn>30000){lastLimitWarn=Date.now();vib([300,100,300]);say("انت عديت حد السرعة، هدّي شوية");showAlert("🚦","هدّي السرعة",`${Math.round(kmh)} من ${S.limit} كم/س`,"#ef3b4a")}}
 
 /* ================= trip recorder & report ================= */
@@ -612,10 +631,10 @@ function onPos(lat,lng,spdMs,hdg){const p=[lat,lng],now=Date.now();
   smooth=smooth*.6+(spdMs||0)*.4;spdMs=smooth;lastT=now;
   if(lastPos&&dist(lastPos,p)>3)heading=hdg!=null&&!isNaN(hdg)&&spdMs>1?hdg:bearing(lastPos,p);
   lastPos=p;me=p;const kmh=Math.max(0,spdMs*3.6);
-  if(!meMarker){meMarker=L.marker(p,{icon:carIcon,zIndexOffset:1000}).addTo(map);map.setView(p,16);if(TT)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15])}else meMarker.setLatLng(p);
+  fetchCameras(p);if(!meMarker){meMarker=L.marker(p,{icon:carIcon,zIndexOffset:1000}).addTo(map);map.setView(p,16);if(TT)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15])}else meMarker.setLatLng(p);
   const svg=document.getElementById("carSvg");if(svg)svg.style.transform=`rotate(${heading}deg)`;
   $("spd").textContent=Math.round(kmh);$("speed").classList.toggle("fast",kmh>S.limit);
-  if(follow)map.panTo(p,{animate:true,duration:.6});
+  if(follow&&!typing)map.panTo(p,{animate:!document.hidden,duration:.6});
   updateNav();checkAhead(kmh);recordPos(p,kmh);
   if(TT&&Date.now()-incAt>180000)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15]);
   if(Date.now()-lastLive>15000&&kmh>3){lastLive=Date.now();DB.live({lat,lng,spd:Math.round(kmh),ts:Date.now()})}}
