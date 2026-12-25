@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "reports": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['t','lat','lng','ts']) || !newData.exists()",
+        "t":   { ".validate": "newData.isString() && newData.val().length < 12" },
+        "lat": { ".validate": "newData.isNumber()" },
+        "lng": { ".validate": "newData.isNumber()" }
+      }
+    },
+    "live": {
+      ".read": true,
+      "$uid": { ".write": true }
+    }
+  }
+}

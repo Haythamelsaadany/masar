@@ -1,0 +1,24 @@
+{
+  "name": "masar",
+  "version": "2.0.0",
+  "description": "Masar - crowd traffic & navigation (Techno Logic)",
+  "author": "Haytham Elsaadany - Techno Logic",
+  "scripts": {
+    "lib": "mkdir -p www/lib/leaflet && cp -r node_modules/leaflet/dist/* www/lib/leaflet/"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/geolocation": "^6.1.0",
+    "@capacitor-community/keep-awake": "^5.0.1",
+    "@capacitor-community/text-to-speech": "^4.1.1",
+    "leaflet": "1.9.4",
+    "@capacitor-community/speech-recognition": "6.0.1",
+    "@capacitor/share": "^6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.1.2"
+  }
+}
