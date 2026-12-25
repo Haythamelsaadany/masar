@@ -229,14 +229,15 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const map=L.map("map",{zoomControl:false}).setView(CAIRO,13);
 const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
 const BASES=[
-  ...(TT?[()=>L.tileLayer(`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${TT}&language=ar`,{maxZoom:20,attribution:"© TomTom © OpenStreetMap"})]:[]),
+  ...(TT?[()=>L.tileLayer(`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${TT}&language=ar`,{maxZoom:20,attribution:"© TomTom © OpenStreetMap"}),()=>L.tileLayer(`https://api.tomtom.com/maps/orbis/display/raster/tile/{z}/{x}/{y}?apiVersion=2&style=street-light&language=ar&key=${TT}`,{maxZoom:20,attribution:"© TomTom"})]:[]),
   ()=>L.tileLayer(ESRI+"World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri · OpenStreetMap"}),
   ()=>L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})];
 let baseI=0,base=null,baseErr=0;const satL=L.layerGroup([L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"}),L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19})]);
 function setBase(){if(base)map.removeLayer(base);map.removeLayer(satL);document.body.classList.toggle("sat",!!S.sat);if(S.sat){satL.addTo(map);satL.eachLayer(l=>l.bringToBack());return}
   base=BASES[baseI]().addTo(map);base.bringToBack();baseErr=0;base.on("tileerror",()=>{if(++baseErr>8&&baseI<BASES.length-1){baseI++;setBase()}})}
 setBase();
-if(TT)L.tileLayer(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT}&tileSize=256`,{maxZoom:19,opacity:.7}).addTo(map);
+if(TT){const flowUrls=[`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT}&tileSize=256`,`https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&key=${TT}`];
+  let fi=0,ferr=0,flow=null;const mk=()=>{if(flow)map.removeLayer(flow);ferr=0;flow=L.tileLayer(flowUrls[fi],{maxZoom:19,opacity:.7}).addTo(map);flow.on("tileerror",()=>{if(++ferr>6&&fi<flowUrls.length-1){fi++;mk()}})};mk()}
 document.body.classList.toggle("night",S.night);
 const carIcon=L.divIcon({className:"car",html:`<svg id="carSvg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#1f6feb" opacity=".18"/><path d="M22 6 L34 36 L22 29 L10 36 Z" fill="#1f6feb" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,iconSize:[44,44],iconAnchor:[22,22]});
 let me=null,meMarker=null,follow=true,heading=0;
@@ -355,10 +356,13 @@ async function osrmRoutes(a,b,via){
         text:osrmText(m,s.name),arrow:m.type==="arrive"?"arrive":(m.type.includes("round")||m.type==="rotary")?"round":(m.modifier||"straight")})}));
     return finishRoute({pts:rt.geometry.coordinates.map(c=>[c[1],c[0]]),steps,dur:rt.duration,len:rt.distance,delay:0,src:"osrm"})})}
 const TT_ARROW={TURN_LEFT:"left",TURN_RIGHT:"right",KEEP_LEFT:"slight left",KEEP_RIGHT:"slight right",BEAR_LEFT:"slight left",BEAR_RIGHT:"slight right",SHARP_LEFT:"sharp left",SHARP_RIGHT:"sharp right",MAKE_UTURN:"uturn",ARRIVE:"arrive",ARRIVE_LEFT:"arrive",ARRIVE_RIGHT:"arrive"};
+async function ttFetch(path,q){for(const base of ["https://api.tomtom.com/routing/1/","https://api.tomtom.com/maps/orbis/routing/"]){
+    try{const orbis=base.includes("orbis");const r=await fetch(base+path+"?key="+TT+(orbis?"&apiVersion=2&"+q.replace("traffic=true","traffic=live").replace("routeType=fastest","routeType=fast"):"&"+q));
+      if(r.ok){const j=await r.json();if(j.routes&&j.routes.length)return j}}catch(e){}}return {}}
 async function ttRoutes(a,b,via){
   const loc=[a,...(via||[]),b].map(p=>`${p[0]},${p[1]}`).join(":");
   const av=[S.avoidHwy&&"&avoid=motorways",S.avoidToll&&"&avoid=tollRoads"].filter(Boolean).join("");
-  const j=await (await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${loc}/json?key=${TT}&maxAlternatives=${via&&via.length?0:2}&traffic=true&instructionsType=text&language=ar&travelMode=${S.mode==="walk"?"pedestrian":"car"}&routeType=fastest${S.mode==="walk"?"":av}`)).json();
+  const j=await ttFetch(`calculateRoute/${loc}/json`,`maxAlternatives=${via&&via.length?0:2}&traffic=true&instructionsType=text&language=ar&travelMode=${S.mode==="walk"?"pedestrian":"car"}&routeType=fastest${S.mode==="walk"?"":av}`);
   if(!j.routes||!j.routes.length)throw new Error("no route");
   return j.routes.map(rt=>{const pts=rt.legs.flatMap(l=>l.points.map(p=>[p.latitude,p.longitude]));
     const steps=(rt.guidance?.instructions||[]).map(ins=>{const mv=ins.maneuver||"";return {loc:[ins.point.latitude,ins.point.longitude],idx:ins.pointIndex,name:ins.street||ins.roadNumbers?.[0]||"",
