@@ -1,10 +1,10 @@
 {
   "name": "masar",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Masar - crowd traffic & navigation (Techno Logic)",
   "author": "Haytham Elsaadany - Techno Logic",
   "scripts": {
-    "lib": "mkdir -p www/lib/leaflet && cp -r node_modules/leaflet/dist/* www/lib/leaflet/"
+    "lib": "node -e \"const fs=require('fs');const cp=(a,b)=>{fs.mkdirSync(require('path').dirname(b),{recursive:true});fs.copyFileSync(a,b)};cp('node_modules/maplibre-gl/dist/maplibre-gl.js','www/lib/maplibre/maplibre-gl.js');cp('node_modules/maplibre-gl/dist/maplibre-gl.css','www/lib/maplibre/maplibre-gl.css');cp('node_modules/@mapbox/mapbox-gl-rtl-text/mapbox-gl-rtl-text.js','www/lib/rtl/mapbox-gl-rtl-text.js')\""
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
@@ -13,9 +13,10 @@
     "@capacitor/geolocation": "^6.1.0",
     "@capacitor-community/keep-awake": "^5.0.1",
     "@capacitor-community/text-to-speech": "^4.1.1",
-    "leaflet": "1.9.4",
     "@capacitor-community/speech-recognition": "6.0.1",
-    "@capacitor/share": "^6.0.4"
+    "@capacitor/share": "^6.0.4",
+    "maplibre-gl": "4.7.1",
+    "@mapbox/mapbox-gl-rtl-text": "0.2.3"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

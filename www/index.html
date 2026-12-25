@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1f6feb">
 <title>مسار · Masar</title>
-<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<link rel="stylesheet" href="lib/maplibre/maplibre-gl.css">
 <style>
 :root{--blue:#1f6feb;--ink:#14213d;--card:#fff;--orange:#ff8a00;--red:#ef3b4a;--green:#18a957;--dim:#6b7590}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -13,8 +13,14 @@ html,body{height:100%;overflow:hidden;font-family:"Cairo","Segoe UI",Tahoma,syst
 body{height:100vh;height:100dvh}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #map{position:absolute;inset:0;z-index:1;background:#dfe6ee}
-.leaflet-control-attribution{font-size:9px!important}
-.night:not(.sat) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.maplibregl-ctrl-attrib{font-size:9px!important}.maplibregl-ctrl-attrib:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner{display:none}.maplibregl-ctrl-bottom-right{bottom:var(--sheet,0px)!important}
+.night:not(.sat) .maplibregl-canvas{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
+#lane{position:absolute;z-index:5;top:calc(max(10px,env(safe-area-inset-top)) + 100px);left:10px;right:10px;background:#0d47b8;color:#fff;border-radius:14px;padding:9px 14px;font-weight:800;font-size:17px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#lane.beside{background:#7a3cff}#lane small{font-weight:600;opacity:.85;font-size:13px}
+#btnRecenter{position:absolute;z-index:6;left:50%;transform:translateX(-50%) translateY(30px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--sheet,0px) + 12px);background:#14213d;color:#fff;border-radius:999px;padding:12px 20px;font-weight:800;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;white-space:nowrap}
+#btnRecenter.on{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+#btnCompass{position:absolute;z-index:5;right:18px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--sheet,0px) + 148px);width:48px;height:48px;border-radius:50%;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;transition:bottom .3s}
+#compass{width:22px;height:30px;transition:transform .2s}
 .night #map{background:#1a2130}
 #top{position:absolute;z-index:5;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px}
 #search{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:16px;padding:0 6px 0 14px;height:54px;box-shadow:0 4px 18px rgba(0,0,0,.15)}
@@ -138,10 +144,13 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 <div id="heard"></div>
 <div id="rec"><i></i>بسجّل الرحلة</div>
 <div id="instr"><div class="ar" id="iArrow">⬆</div><div><b id="iDist">200 م</b><span id="iText">كمّل على الطريق</span></div></div>
+<div id="lane"></div>
 <div id="alert"><div class="ic" id="aIc">💥</div><div><b id="aTitle">حادثة قدامك</b><span id="aSub">بعد 400 متر</span></div></div>
 
 <div id="speed"><b id="spd">0</b><small>كم/س</small></div>
 <button id="btnCenter" aria-label="مكاني">◎</button>
+<button id="btnCompass" aria-label="اتجاه الخريطة"><svg id="compass" viewBox="0 0 22 30"><path d="M11 1 L18 15 L4 15 Z" fill="#ef3b4a"/><path d="M11 29 L18 15 L4 15 Z" fill="#9aa6bd"/></svg></button>
+<button id="btnRecenter">📍 رجوع للعربية</button>
 <button id="btnReport" aria-label="بلّغ">⚠</button>
 
 <div id="routes"><h3 id="rName">—</h3><p class="sub" id="rSub"></p><div id="ropts"></div><div class="save" id="rSave"></div><div id="rList"></div>
@@ -166,6 +175,10 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   <div class="opt" data-k="record"><div>⏺ سجّل رحلاتي تلقائي<small>وبعد كل رحلة تقرير: كان أحسن طريق ولا لأ</small></div><div class="sw"></div></div>
   <div class="opt" data-k="share"><div>📡 شارك سرعتي مع السواقين<small>عشان الكل يشوف الزحمة (من غير اسم)</small></div><div class="sw"></div></div>
   <div class="opt" data-k="navVoice"><div>🧭 قول الاتجاهات بصوت<small>اقفلها لو عاوز تحذيرات بس (رادار، حادثة، لجنة)</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="narr"><div>🎙 تعليق صوتي<small>يقولك الطريق اللي انت عليه، والكباري والأنفاق، وفاضل قد إيه</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="northUp"><div>🧭 خريطة ثابتة ناحية الشمال<small>اقفلها عشان الخريطة تلف مع العربية</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="flat"><div>🗺 خريطة مسطحة<small>اقفلها عشان تشوف الطريق والعمارات 3D</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="tomtomMap"><div>🗺 خريطة TomTom العادية<small>بدل الخريطة 3D (لو النت ضعيف)</small></div><div class="sw"></div></div>
   <div class="opt" data-k="sat"><div>🛰 صور القمر الصناعي<small>بدل الخريطة العادية</small></div><div class="sw"></div></div>
   <div class="opt" data-k="night"><div>🌙 الوضع الليلي<small>خريطة غامقة للسواقة بالليل</small></div><div class="sw"></div></div>
   <div class="opt"><div>🚦 حد السرعة: <b id="limV">80</b> كم/س<small>تنبيه لو عديته</small></div><div class="step"><button data-st="limit:-10">−</button><button data-st="limit:10">+</button></div></div>
@@ -177,15 +190,16 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
     <div style="display:flex;gap:8px;margin-top:8px"><button class="go" id="ttSave" style="padding:10px">حفظ المفتاح</button><button class="ghost" id="ttDel" style="padding:10px 14px">مسح</button></div></div>
   <div class="opt"><div>🅿 احفظ مكان ركنة العربية هنا<small>بيتحفظ لوحده كمان لما توصل</small></div><button class="ghost" id="btnPark" style="padding:8px 12px">احفظ</button></div>
   <button class="go" id="btnDemo" style="width:100%;margin-top:14px;background:var(--orange)">🚗 جولة تجريبية (من غير GPS)</button>
-  <div class="copy">مسار — الإصدار 2.6<br>© 2026 Techno Logic — Haytham Elsaadany<br>01223999366 · 01066774623<br>بيانات الخريطة © OpenStreetMap · CARTO · OSRM · TomTom</div>
+  <div class="copy">مسار — الإصدار 3.0<br>© 2026 Techno Logic — Haytham Elsaadany<br>01223999366 · 01066774623<br>بيانات الخريطة © OpenStreetMap · CARTO · OSRM · TomTom</div>
 </div>
 <div id="toast"></div>
 
 <div id="splash"><div style="font-size:70px">🧭</div><h1>مسار</h1><p>3 طرق تختار منهم، وتسألني بصوتك، وبلاغات الناس على الطريق، وتقرير بعد كل رحلة</p>
   <button id="btnStart">ابدأ</button><button class="demo" id="btnStartDemo">جولة تجريبية</button>
-  <p style="font-size:11px;margin-top:20px;opacity:.7">© 2026 Techno Logic — Haytham Elsaadany</p><p style="font-size:15px;font-weight:800;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 14px">الإصدار 2.6</p></div>
+  <p style="font-size:11px;margin-top:20px;opacity:.7">© 2026 Techno Logic — Haytham Elsaadany</p><p style="font-size:15px;font-weight:800;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 14px">الإصدار 3.0</p></div>
 
-<script src="lib/leaflet/leaflet.js"></script>
+<script src="lib/maplibre/maplibre-gl.js"></script>
+<script src="mapkit.js"></script>
 <script src="config.js"></script>
 <script>
 "use strict";
@@ -204,7 +218,7 @@ const CAIRO=[30.0444,31.2357];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("masar_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("masar_"+k,JSON.stringify(v))}catch(e){}}};
 const hr=new Date().getHours();
-const S=Object.assign({voice:true,navVoice:true,sat:false,mode:"car",avoidHwy:false,avoidToll:false,share:true,record:true,night:hr>=18||hr<6,limit:80,fuelPrice:24.5,cons:8},store.get("settings",{}));
+const S=Object.assign({voice:true,navVoice:true,narr:true,northUp:false,flat:false,tomtomMap:false,sat:false,mode:"car",avoidHwy:false,avoidToll:false,share:true,record:true,night:hr>=18||hr<6,limit:80,fuelPrice:24.5,cons:8},store.get("settings",{}));
 const saveS=()=>store.set("settings",S);
 const UID=store.get("uid",null)||(()=>{const u="u"+Math.random().toString(36).slice(2,10);store.set("uid",u);return u})();
 const Cap=window.Capacitor&&window.Capacitor.Plugins||{};
@@ -225,28 +239,50 @@ const fmtMin=s=>{const m=Math.max(1,Math.round(s/60));return m<60?`${m} دقيق
 const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?"دلوقتي":m<60?`من ${m} دقيقة`:`من ${Math.round(m/60)} ساعة`};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-/* ================= map ================= */
-const map=L.map("map",{zoomControl:false}).setView(CAIRO,13);
+/* ================= map (MapLibre: turns with the car, 3D buildings) ================= */
+try{maplibregl.setRTLTextPlugin(new URL("lib/rtl/mapbox-gl-rtl-text.js",location.href).href,true)}catch(e){}
+const map=L.map("map");
 const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
-const BASES=[
-  ...(TT?[()=>L.tileLayer(`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${TT}&language=ar`,{maxZoom:20,attribution:"© TomTom © OpenStreetMap"}),()=>L.tileLayer(`https://api.tomtom.com/maps/orbis/display/raster/tile/{z}/{x}/{y}?apiVersion=2&style=street-light&language=ar&key=${TT}`,{maxZoom:20,attribution:"© TomTom"})]:[]),
-  ()=>L.tileLayer(ESRI+"World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri · OpenStreetMap"}),
-  ()=>L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})];
-let baseI=0,base=null,baseErr=0;const satL=L.layerGroup([L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"}),L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19})]);
-function setBase(){if(base)map.removeLayer(base);map.removeLayer(satL);document.body.classList.toggle("sat",!!S.sat);if(S.sat){satL.addTo(map);satL.eachLayer(l=>l.bringToBack());return}
-  base=BASES[baseI]().addTo(map);base.bringToBack();baseErr=0;base.on("tileerror",()=>{if(++baseErr>8&&baseI<BASES.length-1){baseI++;setBase()}})}
+const RASTERS=[...(TT?[[`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${TT}&language=ar&tileSize=512`,"© TomTom"]]:[]),[ESRI+"World_Street_Map/MapServer/tile/{z}/{y}/{x}","© Esri · OpenStreetMap"]];
+let styleKind="";
+async function loadStyle(){
+  if(!S.tomtomMap){try{const st=await MasarStyles.vector();map.setStyle(st);styleKind="vector";watchStyle();return}catch(e){console.warn("vector style",e)}}
+  const r=RASTERS[0];map.setStyle(MasarStyles.raster(r[0],r[1]));styleKind="raster"}
+function watchStyle(){let ok=false;const ml=map.ml;const h=e=>{if(e.sourceId&&e.isSourceLoaded)ok=true};ml.on("sourcedata",h);
+  setTimeout(()=>{ml.off("sourcedata",h);if(!ok&&styleKind==="vector"){toast("الخريطة 3D مش بتحمّل، بحوّل للعادية");const r=RASTERS[0];map.setStyle(MasarStyles.raster(r[0],r[1]));styleKind="raster"}},12000)}
+loadStyle();
+const satL=L.layerGroup([L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"}),L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19})]);
+function setBase(){document.body.classList.toggle("sat",!!S.sat);satL.remove();if(S.sat)satL.addTo(map)}
 setBase();
 if(TT){const flowUrls=[`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT}&tileSize=256`,`https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&key=${TT}`];
-  let fi=0,ferr=0,flow=null;const mk=()=>{if(flow)map.removeLayer(flow);ferr=0;flow=L.tileLayer(flowUrls[fi],{maxZoom:19,opacity:.7}).addTo(map);flow.on("tileerror",()=>{if(++ferr>6&&fi<flowUrls.length-1){fi++;mk()}})};mk()}
+  let fi=0,ferr=0,flow=null;const mk=()=>{if(flow)flow.remove();ferr=0;flow=L.tileLayer(flowUrls[fi],{maxZoom:19,opacity:.75}).addTo(map);flow.on("tileerror",()=>{if(++ferr>6&&fi<flowUrls.length-1){fi++;mk()}})};mk()}
 document.body.classList.toggle("night",S.night);
-const carIcon=L.divIcon({className:"car",html:`<svg id="carSvg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#1f6feb" opacity=".18"/><path d="M22 6 L34 36 L22 29 L10 36 Z" fill="#1f6feb" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,iconSize:[44,44],iconAnchor:[22,22]});
-let me=null,meMarker=null,follow=true,heading=0;
+/* the car: top view, lies flat on the road and turns with it */
+const carIcon=L.divIcon({className:"car",html:`<svg width="40" height="64" viewBox="0 0 40 64"><ellipse cx="20" cy="34" rx="19" ry="29" fill="#1f6feb" opacity=".16"/>
+  <rect x="7" y="6" width="26" height="52" rx="10" fill="#1f6feb" stroke="#fff" stroke-width="2.5"/>
+  <path d="M11 20 Q20 14 29 20 L27.5 27 Q20 24.5 12.5 27 Z" fill="#0b1f3f"/><path d="M12.5 44 Q20 46.5 27.5 44 L28.5 50 Q20 53 11.5 50 Z" fill="#0b1f3f" opacity=".85"/>
+  <rect x="12.5" y="28" width="15" height="15" rx="4" fill="#4d8ef5"/><rect x="9" y="7.5" width="6" height="3.5" rx="1.5" fill="#ffe680"/><rect x="25" y="7.5" width="6" height="3.5" rx="1.5" fill="#ffe680"/>
+  <rect x="9.5" y="54" width="5" height="2.5" rx="1" fill="#ff4d5e"/><rect x="25.5" y="54" width="5" height="2.5" rx="1" fill="#ff4d5e"/></svg>`,iconSize:[40,64],iconAnchor:[20,34]});
+let me=null,meMarker=null,follow=true,heading=0,shown=null;
 const altLayer=L.layerGroup().addTo(map);
-const routeLine=L.polyline([],{color:"#1f6feb",weight:8,opacity:.9}).addTo(map);
-const routeDone=L.polyline([],{color:"#9fb6d9",weight:8,opacity:.8}).addTo(map);
+const routeCase=L.polyline([],{color:"#0d47b8",weight:11,opacity:.9}).addTo(map);
+const routeLine=L.polyline([],{color:"#3b82f6",weight:7,opacity:1}).addTo(map);
+const routeDone=L.polyline([],{color:"#9fb6d9",weight:7,opacity:.8}).addTo(map);
+const _setRoute=routeLine.setLatLngs.bind(routeLine);routeLine.setLatLngs=p=>{routeCase.setLatLngs(p);return _setRoute(p)};
 const tripLayer=L.layerGroup().addTo(map);
 const repLayer=L.layerGroup().addTo(map),drvLayer=L.layerGroup().addTo(map);
-map.on("dragstart",()=>{follow=false});
+function breakFollow(e){if(e&&e.originalEvent&&follow&&me&&$("routes").style.display!=="block"){console.log("breakFollow",e.type);follow=false;$("btnRecenter").classList.add("on")}}
+map.ml.on("dragstart",breakFollow);map.ml.on("rotatestart",breakFollow);
+map.ml.on("rotate",()=>{const n=$("compass");if(n)n.style.transform=`rotate(${-map.ml.getBearing()}deg)`});
+/* camera: follows the car, turns with it, tilts in 3D and zooms by speed */
+let camZ=16.6,nextDist=1e9,lastCam=0;
+function camera(p,kmh,force){if(!follow||typing||!p)return;const ml=map.ml;const now=Date.now();if(!force&&now-lastCam<350)return;lastCam=now;
+  const rot=!S.northUp&&(nav||kmh>6);const brg=rot?heading:(S.northUp?0:ml.getBearing());
+  if(nav){let z=kmh>80?15.5:kmh>50?16.1:kmh>25?16.7:17.2;if(nextDist<250)z=Math.max(z,17.2);if(Math.abs(z-camZ)>.35)camZ=z;
+    ml.easeTo({center:ll2(p),bearing:brg,pitch:S.flat?0:55,zoom:camZ-1,padding:{top:Math.round(innerHeight*.42),bottom:90,left:0,right:0},duration:force?300:1000,easing:t=>t})}
+  else ml.easeTo({center:ll2(p),bearing:brg,pitch:S.flat?0:(kmh>6?45:ml.getPitch()),padding:{top:0,bottom:0,left:0,right:0},duration:force?300:900,easing:t=>t})}
+const ll2=p=>[p[1],p[0]];
+function recenter(){follow=true;$("btnRecenter").classList.remove("on");if(me){if(!nav&&map.getZoom()<15)map.ml.jumpTo({zoom:15.5});camera(shown||me,lastKmh,true)}}
 
 /* ================= voice out / feedback ================= */
 const said=[];
@@ -328,10 +364,11 @@ $("btnMenu").onclick=()=>{renderMenu();openSheet("shMenu")};
 function renderMenu(){document.querySelectorAll("#shMenu .opt[data-k]").forEach(o=>o.querySelector(".sw").classList.toggle("on",!!S[o.dataset.k]));
   $("limV").textContent=S.limit;$("fpV").textContent=S.fuelPrice;$("csV").textContent=S.cons}
 document.querySelectorAll("#shMenu .opt[data-k]").forEach(o=>o.onclick=()=>{const k=o.dataset.k;S[k]=!S[k];saveS();renderMenu();
-  if(k==="night")document.body.classList.toggle("night",S.night);if(k==="sat")setBase();if(k==="share"&&!S.share&&DB.mode==="firebase")DB.ref.ref("live/"+UID).remove()});
+  if(k==="night")document.body.classList.toggle("night",S.night);if(k==="sat")setBase();if(k==="tomtomMap")loadStyle();if(k==="northUp"||k==="flat"){if(!S.northUp&&!S.flat){}if(S.flat)map.ml.easeTo({pitch:0});if(S.northUp)map.ml.easeTo({bearing:0});recenter()}if(k==="share"&&!S.share&&DB.mode==="firebase")DB.ref.ref("live/"+UID).remove()});
 document.querySelectorAll("[data-st]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [k,v]=b.dataset.st.split(":");const lim={limit:[20,180],fuelPrice:[5,100],cons:[3,25]}[k];
   S[k]=Math.round(Math.min(lim[1],Math.max(lim[0],S[k]+ +v))*100)/100;saveS();renderMenu()});
-$("btnCenter").onclick=()=>{follow=true;if(me)map.setView(me,Math.max(map.getZoom(),16))};
+$("btnCenter").onclick=recenter;$("btnRecenter").onclick=recenter;
+$("btnCompass").onclick=()=>{S.northUp=!S.northUp;saveS();toast(S.northUp?"🧭 الخريطة ثابتة ناحية الشمال":"🚗 الخريطة بتلف مع العربية");if(S.northUp)map.ml.easeTo({bearing:0,duration:500});recenter()};
 
 /* ================= routing (TomTom with traffic, or OSRM) ================= */
 const ARROW={left:"⬅",right:"➡","slight left":"↖","slight right":"↗","sharp left":"↙","sharp right":"↘",straight:"⬆",uturn:"↩",round:"↻",arrive:"🏁",depart:"🚩"};
@@ -339,11 +376,18 @@ function osrmText(m,name){const mod=m.modifier||"straight",on=name?` على ${na
   const side={left:"شمال","slight left":"شمال شوية","sharp left":"شمال حاد",right:"يمين","slight right":"يمين شوية","sharp right":"يمين حاد",straight:"على طول",uturn:"ارجع"}[mod]||"";
   switch(m.type){case "arrive":return "وصلت لوجهتك";case "depart":return "ابدأ"+on;
     case "roundabout":case "rotary":case "exit roundabout":return `في الدوران خد المخرج ${["","الأول","التاني","التالت","الرابع","الخامس"][m.exit]||m.exit||""}`+on;
-    case "turn":case "end of road":return (mod==="uturn"?"لف وارجع":`خش ${side}`)+on;
+    case "turn":case "end of road":return (mod==="uturn"?"خد الملف وارجع":`خش ${side}`)+on;
     case "fork":case "off ramp":case "on ramp":case "merge":return `خليك ${side}`+on;
     default:return (mod==="straight"?"كمّل على طول":`خليك ${side}`)+on}}
 function finishRoute(r){r.cum=[0];for(let i=1;i<r.pts.length;i++)r.cum.push(r.cum[i-1]+dist(r.pts[i-1],r.pts[i]));if(!r.len)r.len=r.cum[r.cum.length-1];
   r.steps.forEach(s=>{if(s.idx==null)s.idx=nearestIdx(r.pts,s.loc)});
+  /* U-turns ("الملف"): name them the Egyptian way, and join two quick sharp turns that together turn you back */
+  const ptAt=d=>{let i=1;while(i<r.cum.length-1&&r.cum[i]<d)i++;return r.pts[i]};
+  const bAt=(idx,back)=>{const c=r.cum[idx];return back?bearing(ptAt(Math.max(0,c-25)),r.pts[idx]):bearing(r.pts[idx],ptAt(c+25))};
+  for(let i=0;i<r.steps.length-1;i++){const a=r.steps[i],b=r.steps[i+1];
+    if(a.turn&&b.turn&&a.idx>0&&r.cum[b.idx]-r.cum[a.idx]<120&&angDiff(bAt(a.idx,true),bAt(Math.min(b.idx,r.pts.length-2),false))>150){
+      a.arrow="uturn";a.text="خد الملف وارجع"+(b.name?" على "+b.name:"");a.name=b.name||a.name;r.steps.splice(i+1,1)}}
+  r.steps.forEach(s=>{if(s.arrow==="uturn"&&!/الملف/.test(s.text))s.text="خد الملف وارجع"+(s.name?" على "+s.name:"")});
   /* road names by distance travelled on each */
   const roads={};r.steps.forEach((s,i)=>{const nx=r.steps[i+1];const d=nx?r.cum[nx.idx]-r.cum[s.idx]:0;if(s.name&&d>0)roads[s.name]=(roads[s.name]||0)+d});
   r.roads=Object.entries(roads).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
@@ -452,7 +496,7 @@ async function planRoute(to,name,spoken,keepVia){if(!me){toast("مستني ال�
   if(TT){const bb=L.latLngBounds(ROUTES.flatMap(r=>r.pts));await fetchIncidents([bb.getSouth(),bb.getWest(),bb.getNorth(),bb.getEast()]);ROUTES=analyze(ROUTES)}
   sel=ROUTES.findIndex(r=>r.best);if(destMarker)destMarker.remove();
   destMarker=L.marker(to,{icon:L.divIcon({className:"",html:`<div style="font-size:34px;transform:translate(-4px,-30px)">🏁</div>`,iconSize:[1,1]})}).addTo(map);
-  drawOptions();follow=false;
+  drawOptions();follow=false;loadStructures(ROUTES[sel]);
   const all=L.latLngBounds(ROUTES.flatMap(r=>r.pts));map.fitBounds(all,{paddingTopLeft:[40,90],paddingBottomRight:[40,Math.min(innerHeight*.6,420)]});
   const b=ROUTES[sel],past=pastTripTo(to);
   $("rName").textContent="🏁 "+name;$("rSub").textContent=`${ROUTES.length} ${ROUTES.length>1?"طرق":"طريق"} · ${TT?"محسوبة بالزحمة اللحظية":"من غير زحمة لحظية"}${past?` · 📊 المرة اللي فاتت: ${fmtMin(past.dur)}`:""}`;
@@ -485,6 +529,8 @@ function showSteps(r){if(!r)return;let along=-1;if(nav&&R0===r&&me){along=r.cum[
     const ar=s.type==="depart"?"depart":s.arrow;const name=nx&&nx.name&&s.type!=="arrive"?nx.name:"";
     const st=along<0?"":r.cum[s.idx]<along-5?" done":"";
     return {cls:st,html:`<div class="a">${ARROW[ar]||"⬆"}</div><div><b>${esc(s.text||"كمّل")}</b>${seg>0?`<small>وبعدها كمّل ${fmtD(seg)}${s.name?" على "+esc(s.name):""}</small>`:""}</div>${seg>0?`<div class="km">${fmtD(seg)}</div>`:""}`}});
+  (r.structs||[]).forEach(e=>{const at=r.steps.findIndex(s=>r.cum[s.idx]>e.s);const row={cls:along>=0&&e.s<along?" done":"",html:`<div class="a">${structIc(e)}</div><div><b>${esc(structText(e))}</b><small>طوله حوالي ${fmtD(Math.max(50,e.e-e.s))}</small></div>`};
+    rows.splice(at<0?rows.length:at+(rows.length-r.steps.length),0,row)});
   const nextI=rows.findIndex(x=>!x.cls);if(along>=0&&nextI>=0)rows[nextI].cls=" next";
   $("sTitle").textContent=`📋 خطوات الطريق — ${r.steps.length} خطوة`;
   $("sSub").textContent=`${fmtD(r.len)} · ${fmtMin(r.dur)}${r.roads.length?" · عن طريق "+r.roads.join(" ← "):""}`;
@@ -549,29 +595,81 @@ $("rGo").onclick=()=>{R0=ROUTES[sel];startNav()};
 let nav=false,curIdx=0,spokenStep={},offCount=0;
 function startNav(){nav=true;curIdx=0;spokenStep={};offCount=0;follow=true;altLayer.clearLayers();routeLine.setLatLngs(R0.pts);
   $("routes").style.display="none";$("navbar").style.display="flex";$("top").style.display="none";$("chips").style.display="none";$("instr").style.display="flex";$("results").style.display="none";
-  document.documentElement.style.setProperty("--sheet","84px");keepAwake(true);if(me)map.setView(me,17);
+  document.documentElement.style.setProperty("--sheet","84px");keepAwake(true);
+  lastStepIdx=-1;halfSaid=false;nearSaid=false;lastProgress=Date.now();$("btnRecenter").classList.remove("on");camZ=17;if(me)setTimeout(()=>camera(me,lastKmh,true),50);
+  if(R0.structs)STRUCT=R0.structs;else loadStructures(R0);
   if(TRIP.cur)TRIP.cur.dest=destName;
   const on={};for(const [,r] of allReports())if(distToLine([r.lat,r.lng],R0.pts)<60)on[r.t]=(on[r.t]||0)+1;
   const ann=Object.entries(on).filter(([t])=>t!=="hazard").map(([t,n])=>`${n>1?n+" ":""}${TYPES[t].name}`).join(" و ");
   say(`يلا بينا${R0.roads[0]?" عن طريق "+R0.roads[0]:""}. المسافة ${sayD(R0.len)}${ann?`. على الطريق فيه ${ann}، وهنبهك قبلهم`:""}`);updateNav()}
 function endNav(cancel){nav=false;R0=null;ROUTES=[];altLayer.clearLayers();routeLine.setLatLngs([]);routeDone.setLatLngs([]);if(destMarker){destMarker.remove();destMarker=null}
-  VIA=[];stopMarkers.clearLayers();$("routes").style.display="none";$("navbar").style.display="none";$("instr").style.display="none";$("top").style.display="flex";$("chips").style.display="flex";document.documentElement.style.setProperty("--sheet","0px");keepAwake(demo.on);follow=true}
+  VIA=[];stopMarkers.clearLayers();$("routes").style.display="none";$("navbar").style.display="none";$("instr").style.display="none";$("top").style.display="flex";$("chips").style.display="flex";document.documentElement.style.setProperty("--sheet","0px");keepAwake(demo.on);follow=true;STRUCT=[];$("lane").style.display="none";$("btnRecenter").classList.remove("on");
+  map.ml.easeTo({padding:{top:0,bottom:0,left:0,right:0},pitch:S.flat?0:map.ml.getPitch(),duration:400})}
 $("nEnd").onclick=()=>{endNav(true);say("تم إنهاء الطريق");finishTrip("ended")};
-function updateNav(){if(!nav||!R0||!me)return;
+let lastStepIdx=-1,lastProgress=0,halfSaid=false,nearSaid=false;
+function updateNav(){if(!nav||!R0||!me)return null;
   let best=1e18,bi=curIdx+1,bt=0;for(let i=Math.max(1,curIdx-5);i<Math.min(R0.pts.length,curIdx+80);i++){const [d,t]=projSeg(me,R0.pts[i-1],R0.pts[i]);if(d<best){best=d;bi=i;bt=t}}
   curIdx=bi-1;const along=R0.cum[bi-1]+(R0.cum[bi]-R0.cum[bi-1])*bt;
-  routeDone.setLatLngs(R0.pts.slice(0,bi).concat([me]));routeLine.setLatLngs([me].concat(R0.pts.slice(bi)));
-  if(best>70&&!demo.on){if(++offCount>=3){offCount=0;toast("بغيّر الطريق…");say("بحسب طريق جديد");getRoutes(me,dest,VIA.map(v=>v.p)).then(rs=>{R0=analyze(rs).find(r=>r.best);curIdx=0;spokenStep={};routeLine.setLatLngs(R0.pts)}).catch(()=>{})}}else offCount=0;
+  const A=R0.pts[bi-1],B=R0.pts[bi],sp=[A[0]+(B[0]-A[0])*bt,A[1]+(B[1]-A[1])*bt];
+  const snap=best<35?{p:sp,h:bearing(A,B)}:null;const cur=snap?snap.p:me;
+  routeDone.setLatLngs(R0.pts.slice(0,bi).concat([cur]));routeLine.setLatLngs([cur].concat(R0.pts.slice(bi)));
+  if(best>70&&!demo.on){if(++offCount>=3){offCount=0;toast("بغيّر الطريق…");say("بحسب طريق جديد");getRoutes(me,dest,VIA.map(v=>v.p)).then(rs=>{R0=analyze(rs).find(r=>r.best);curIdx=0;spokenStep={};lastStepIdx=-1;routeLine.setLatLngs(R0.pts);loadStructures(R0)}).catch(()=>{})}}else offCount=0;
   const total=R0.cum[R0.cum.length-1],left=total-along;
-  if(left<35){if(S.mode!=="walk"&&!demo.on)savePark(me,true);say("وصلت لوجهتك. حمد الله على السلامة");toast("🏁 وصلت!");endNav();finishTrip("arrived");return}
-  const st=R0.steps.find(s=>R0.cum[s.idx]>along+5&&s.type!=="depart")||R0.steps[R0.steps.length-1];
-  const dNext=Math.max(0,R0.cum[st.idx]-along);
+  if(left<35){if(S.mode!=="walk"&&!demo.on)savePark(me,true);say("وصلت لوجهتك. حمد الله على السلامة");toast("🏁 وصلت!");endNav();finishTrip("arrived");return null}
+  const si=R0.steps.findIndex(s=>R0.cum[s.idx]>along+5&&s.type!=="depart");const st=si>=0?R0.steps[si]:R0.steps[R0.steps.length-1];
+  const dNext=Math.max(0,R0.cum[st.idx]-along);nextDist=dNext;
   $("iArrow").textContent=ARROW[st.arrow]||"⬆";$("iDist").textContent=fmtD(dNext);$("iText").textContent=st.text;
   const key=st.idx;
   if(dNext<400&&dNext>150&&!spokenStep[key+"a"]){spokenStep[key+"a"]=1;say(st.type==="arrive"?`هتوصل بعد ${sayD(dNext)}`:`بعد ${sayD(dNext)}، ${st.text}`,1)}
   else if(dNext<=60&&!spokenStep[key+"b"]&&st.type!=="arrive"){spokenStep[key+"b"]=1;say(st.text,1)}
-  const etaS=R0.dur*left/total;$("nEta").textContent=new Date(Date.now()+etaS*1000).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
-  $("nInfo").textContent=`${fmtD(left)} · ${fmtMin(etaS)}`}
+  /* voice commentary */
+  if(S.narr&&si!==lastStepIdx){const first=lastStepIdx<0;lastStepIdx=si;const prev=R0.steps[si-1];const road=prev&&prev.name;
+    if(!first&&dNext>1200&&st.type!=="arrive")setTimeout(()=>say(`تمام. كمّل${road?" على "+road:""} حوالي ${sayD(dNext)}، وبعدها ${st.text}`,1),2500)}
+  const etaS=R0.dur*left/total,etaT=new Date(Date.now()+etaS*1000).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
+  if(S.narr){if(!halfSaid&&along>total/2&&total>6000){halfSaid=true;say(`عدّينا نص الطريق. فاضل ${sayD(left)}، وهتوصل الساعة ${etaT}`,1)}
+    else if(!nearSaid&&left<2000&&total>4000){nearSaid=true;say(`قرّبنا. فاضل ${sayD(left)} بس`,1)}
+    else if(Date.now()-lastProgress>10*60000&&left>5000){if(lastProgress)say(`فاضل ${sayD(left)}، هتوصل حوالي الساعة ${etaT}`,1);lastProgress=Date.now()}}
+  structAhead(along);
+  $("nEta").textContent=etaT;$("nInfo").textContent=`${fmtD(left)} · ${fmtMin(etaS)}`;
+  return snap}
+
+/* ================= bridges & tunnels on or beside the route ================= */
+let STRUCT=[];
+function simplify(pts,step){const out=[pts[0]];let acc=0;for(let i=1;i<pts.length;i++){acc+=dist(pts[i-1],pts[i]);if(acc>=step){out.push(pts[i]);acc=0}}out.push(pts[pts.length-1]);return out}
+function alongOf(r,p){let best=1e18,bi=1,bt=0;for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i];if(Math.abs(a[0]-p[0])>.004&&Math.abs(b[0]-p[0])>.004)continue;const [d,t]=projSeg(p,a,b);if(d<best){best=d;bi=i;bt=t}}
+  return {d:best,along:r.cum[bi-1]+(r.cum[bi]-r.cum[bi-1])*bt,brg:bearing(r.pts[bi-1],r.pts[bi])}}
+async function loadStructures(r){STRUCT=[];if(!r||S.mode==="walk")return;const rt=r;
+  try{const line=simplify(rt.pts,Math.max(60,rt.len/180)).map(p=>p[0].toFixed(5)+","+p[1].toFixed(5)).join(",");
+    const ex='["highway"!~"footway|path|cycleway|steps|pedestrian|track|bridleway|corridor|construction|proposed"]';
+    const q=`[out:json][timeout:25];(way["highway"]["bridge"]["bridge"!="no"]${ex}(around:45,${line});way["highway"]["tunnel"]["tunnel"!="no"]${ex}(around:45,${line}););out geom tags;`;
+    const j=await (await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q)})).json();
+    if(R0!==rt&&ROUTES.indexOf(rt)<0)return;
+    const ev=[];
+    for(const w of j.elements||[]){if(!w.geometry||w.geometry.length<2)continue;const kind=w.tags.tunnel&&w.tags.tunnel!=="no"?"tunnel":"bridge";
+      const g=w.geometry.map(n=>[n.lat,n.lon]);let len=0;for(let i=1;i<g.length;i++)len+=dist(g[i-1],g[i]);if(len<(kind==="bridge"?90:60))continue;
+      const samp=[];for(let i=1;i<g.length;i++){const L2=dist(g[i-1],g[i]),n=Math.max(1,Math.round(L2/12));for(let k=0;k<n;k++){const t=k/n;samp.push({p:[g[i-1][0]+(g[i][0]-g[i-1][0])*t,g[i-1][1]+(g[i][1]-g[i-1][1])*t],b:bearing(g[i-1],g[i]),l:L2/n})}}
+      let onL=0,besL=0,onA=[],besA=[];
+      for(const s2 of samp){const a=alongOf(rt,s2.p);const par=angDiff(a.brg,s2.b)<28;
+        if(a.d<10){onL+=s2.l;onA.push(a.along)}else if(a.d<45&&par){besL+=s2.l;besA.push(a.along)}}
+      const name=w.tags["name:ar"]||w.tags.name||"";
+      if(onL>Math.max(50,len*.5))ev.push({kind,mode:"on",s:Math.min(...onA),e:Math.max(...onA),name});
+      else if(besL>80&&onL<len*.2)ev.push({kind,mode:"beside",s:Math.min(...besA),e:Math.max(...besA),name})}
+    ev.sort((a,b)=>a.s-b.s);const out=[];
+    for(const e of ev){const o=out.find(x=>x.kind===e.kind&&x.mode===e.mode&&e.s<x.e+150);if(o){o.e=Math.max(o.e,e.e);o.name=o.name||e.name}else out.push(e)}
+    STRUCT=out.filter(b=>b.mode==="on"||!out.some(o=>o.mode==="on"&&o.kind===b.kind&&b.s<o.e+80&&b.e>o.s-80));
+    STRUCT.forEach(e=>{e.done=0});rt.structs=STRUCT}catch(e){console.warn("structures",e)}}
+function structText(e,short){const nm=e.name?" "+e.name.replace(/^(كوبري|نفق)\s*/,"")+"":"";
+  if(e.kind==="bridge")return e.mode==="on"?(short?"اطلع الكوبري":`اطلع على كوبري${nm||""}`.replace(/كوبري$/,"الكوبري")):(short?"خليك جنب الكوبري، متطلعش":`خليك جنب ${nm?"كوبري"+nm:"الكوبري"}، متطلعش عليه`);
+  return e.mode==="on"?(short?"انزل النفق":`انزل في ${nm?"نفق"+nm:"النفق"}`):(short?"خليك جنب النفق، متنزلش":`خليك جنب ${nm?"نفق"+nm:"النفق"}، متنزلش فيه`)}
+const structIc=e=>e.kind==="bridge"?(e.mode==="on"?"🌉⬆":"🌉↔"):(e.mode==="on"?"🚇⬇":"🚇↔");
+function structAhead(along){const lane=$("lane");let show=null;
+  for(const e of STRUCT){const d=e.s-along;if(d<-20)continue;
+    const far=lastKmh>70?900:600;
+    if(e.done<1&&d<far&&d>200){e.done=1;beep(1);say(`بعد ${sayD(d)}، ${structText(e)}`,1)}
+    if(e.done<2&&d<=200&&d>-10){e.done=2;say(structText(e,true),1)}
+    if(!show&&d<far)show=[e,d]}
+  if(show){lane.innerHTML=`<b>${structIc(show[0])}</b> ${structText(show[0],true)}${show[0].name?` <small>${esc(show[0].name)}</small>`:""} <small>· ${fmtD(Math.max(0,show[1]))}</small>`;lane.classList.toggle("beside",show[0].mode==="beside");lane.style.display="block"}
+  else lane.style.display="none"}
 
 /* ================= alerts ahead ================= */
 const warned={};let lastLimitWarn=0,actx=null;
@@ -626,16 +724,20 @@ $("tripList").onclick=e=>{const b=e.target.closest(".trip");if(b)showTrip(store.
 
 /* ================= position updates ================= */
 let lastPos=null,lastLive=0,lastT=0,smooth=0;
+let lastKmh=0;
 function onPos(lat,lng,spdMs,hdg){const p=[lat,lng],now=Date.now();
   if((spdMs==null||isNaN(spdMs))&&lastPos&&lastT){const dt=(now-lastT)/1000;spdMs=dt>0?dist(lastPos,p)/dt:0}
   smooth=smooth*.6+(spdMs||0)*.4;spdMs=smooth;lastT=now;
   if(lastPos&&dist(lastPos,p)>3)heading=hdg!=null&&!isNaN(hdg)&&spdMs>1?hdg:bearing(lastPos,p);
-  lastPos=p;me=p;const kmh=Math.max(0,spdMs*3.6);
-  fetchCameras(p);if(!meMarker){meMarker=L.marker(p,{icon:carIcon,zIndexOffset:1000}).addTo(map);map.setView(p,16);if(TT)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15])}else meMarker.setLatLng(p);
-  const svg=document.getElementById("carSvg");if(svg)svg.style.transform=`rotate(${heading}deg)`;
+  lastPos=p;me=p;const kmh=Math.max(0,spdMs*3.6);lastKmh=kmh;
+  fetchCameras(p);
+  const snap=updateNav();shown=snap?snap.p:p;if(snap&&kmh>3)heading=snap.h;
+  if(!meMarker){meMarker=L.marker(shown,{icon:carIcon,zIndexOffset:1000,rotationAlignment:"map",pitchAlignment:"map"}).addTo(map);map.setView(shown,16.5);if(TT)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15])}
+  else meMarker.setLatLng(shown);
+  meMarker.setRotation(heading);
   $("spd").textContent=Math.round(kmh);$("speed").classList.toggle("fast",kmh>S.limit);
-  if(follow&&!typing)map.panTo(p,{animate:!document.hidden,duration:.6});
-  updateNav();checkAhead(kmh);recordPos(p,kmh);
+  if(!document.hidden)camera(shown,kmh);
+  checkAhead(kmh);recordPos(p,kmh);
   if(TT&&Date.now()-incAt>180000)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15]);
   if(Date.now()-lastLive>15000&&kmh>3){lastLive=Date.now();DB.live({lat,lng,spd:Math.round(kmh),ts:Date.now()})}}
 async function startGPS(){
@@ -672,7 +774,7 @@ $("btnStart").onclick=()=>{$("splash").style.display="none";startGPS();say("أه
 $("btnStartDemo").onclick=()=>{$("splash").style.display="none";startDemo()};
 try{if(Cap.App)Cap.App.addListener("backButton",()=>{if(document.querySelector(".sheet.on"))closeSheets();else if(nav||ROUTES.length)endNav(true);else Cap.App.exitApp()})}catch(e){}
 DB.init();setInterval(drawReports,60000);
-window.__masar={onPos,DB,planRoute,startDemo,handleVoice,said,finishTrip,get ROUTES(){return ROUTES},get TRIP(){return TRIP}};
+window.__masar={map,onPos,DB,planRoute,startDemo,handleVoice,said,finishTrip,get ROUTES(){return ROUTES},get TRIP(){return TRIP}};
 }
 </script>
 </body>
