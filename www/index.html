@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>مسار · Masar</title>
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<style>
+:root{--blue:#1f6feb;--ink:#14213d;--card:#fff;--orange:#ff8a00;--red:#ef3b4a;--green:#18a957;--dim:#6b7590}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:"Cairo","Segoe UI",Tahoma,system-ui,sans-serif;color:var(--ink);background:#e9eef5}
+body{height:100vh;height:100dvh}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#map{position:absolute;inset:0;z-index:1;background:#dfe6ee}
+.leaflet-control-attribution{font-size:9px!important}
+.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.night #map{background:#1a2130}
+#top{position:absolute;z-index:5;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px}
+#search{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:16px;padding:0 6px 0 14px;height:54px;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+#search input{flex:1;border:0;outline:0;font:600 16px inherit;font-family:inherit;background:none;min-width:0}
+#btnMic{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1f6feb,#7a3cff);color:#fff;font-size:20px;flex:none}
+#btnMic.rec{animation:pulse 1s infinite;background:var(--red)}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.fab{width:54px;height:54px;border-radius:16px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.15);font-size:22px;display:flex;align-items:center;justify-content:center;flex:none}
+#results{position:absolute;z-index:6;top:calc(max(10px,env(safe-area-inset-top)) + 62px);left:10px;right:10px;background:var(--card);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.2);max-height:50vh;overflow:auto;display:none}
+#results button{display:block;width:100%;text-align:right;padding:12px 16px;border-bottom:1px solid #eef1f6;font-size:15px}
+#results small{display:block;color:var(--dim);font-size:12px}
+#heard{position:absolute;z-index:6;top:calc(max(10px,env(safe-area-inset-top)) + 64px);left:50%;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:999px;padding:8px 18px;font-weight:700;display:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+#instr{position:absolute;z-index:5;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;background:var(--green);color:#fff;border-radius:18px;padding:12px 16px;display:none;align-items:center;gap:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#instr .ar{font-size:44px;line-height:1;width:52px;text-align:center}
+#instr b{display:block;font-size:26px;line-height:1.1}
+#instr span{font-size:16px;opacity:.95}
+#alert{position:absolute;z-index:7;left:10px;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 96px);background:var(--card);border-radius:18px;padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);border-right:8px solid var(--red);transform:translateY(-160%);opacity:0;transition:all .35s cubic-bezier(.2,1.3,.4,1)}
+#alert.on{transform:none;opacity:1}
+#alert .ic{font-size:38px}
+#alert b{display:block;font-size:18px}
+#alert span{color:var(--dim);font-size:14px}
+#speed{position:absolute;z-index:5;left:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--sheet,0px));width:74px;height:74px;border-radius:50%;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.2);display:flex;flex-direction:column;align-items:center;justify-content:center;border:4px solid #dfe5ee;transition:bottom .3s}
+#speed b{font-size:26px;line-height:1}
+#speed small{font-size:11px;color:var(--dim)}
+#speed.fast{border-color:var(--red);color:var(--red)}
+#rec{position:absolute;z-index:5;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 64px);background:rgba(20,33,61,.85);color:#fff;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;display:none}
+#rec i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px;animation:pulse 1s infinite}
+#btnReport{position:absolute;z-index:5;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--sheet,0px));width:68px;height:68px;border-radius:50%;background:var(--orange);color:#fff;font-size:30px;box-shadow:0 6px 20px rgba(255,138,0,.5);transition:bottom .3s}
+#btnCenter{position:absolute;z-index:5;right:18px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--sheet,0px) + 82px);width:56px;height:56px;border-radius:50%;background:var(--card);font-size:22px;box-shadow:0 4px 18px rgba(0,0,0,.2);transition:bottom .3s}
+#navbar{position:absolute;z-index:5;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:14px 18px max(14px,env(safe-area-inset-bottom));display:none;align-items:center;gap:14px;box-shadow:0 -6px 24px rgba(0,0,0,.15)}
+#navbar .eta{flex:1}
+#navbar .eta b{font-size:24px;color:var(--green)}
+#navbar .eta span{display:block;color:var(--dim);font-size:14px}
+#navbar button{background:var(--red);color:#fff;border-radius:14px;padding:12px 18px;font-weight:700;font-size:16px}
+/* route options */
+#routes{position:absolute;z-index:6;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:14px 12px max(12px,env(safe-area-inset-bottom));display:none;box-shadow:0 -8px 30px rgba(0,0,0,.2);max-height:62vh;overflow:auto}
+#routes h3{font-size:18px;padding:0 6px}
+#routes .sub{color:var(--dim);font-size:13px;padding:0 6px 8px}
+.rc{display:block;width:100%;text-align:right;border:2px solid #e6ebf3;border-radius:18px;padding:12px 14px;margin-top:8px;position:relative;transition:border-color .2s,box-shadow .2s}
+.rc.sel{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.rc .hd{display:flex;align-items:baseline;gap:10px}
+.rc .hd b{font-size:24px;color:var(--c)}
+.rc .hd span{color:var(--dim);font-size:14px}
+.rc .dot{position:absolute;left:14px;top:16px;width:14px;height:14px;border-radius:50%;background:var(--c)}
+.rc .best{display:inline-block;background:#fff4d6;color:#a06b00;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;margin-bottom:4px}
+.rc .via{font-size:14px;font-weight:700;margin:2px 0 6px}
+.rc .pc{display:flex;flex-wrap:wrap;gap:6px}
+.rc .pc span{font-size:12px;border-radius:999px;padding:3px 9px;font-weight:700}
+.pro{background:#e3f7ec;color:#0f7a3e}.con{background:#fde8ea;color:#b11d2c}.inf{background:#eef2f8;color:#435070}
+#routes .row{display:flex;gap:10px;margin-top:12px;position:sticky;bottom:0;background:var(--card);padding-top:6px}
+.go{flex:1;background:var(--blue);color:#fff;border-radius:14px;padding:14px;font-weight:700;font-size:17px}
+.ghost{background:#eef2f8;border-radius:14px;padding:14px 18px;font-weight:700}
+/* sheets */
+.sheet{position:absolute;z-index:9;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;box-shadow:0 -10px 40px rgba(0,0,0,.25);max-height:88vh;overflow:auto}
+.sheet.on{transform:none}
+.sheet h3{font-size:19px;margin-bottom:12px;text-align:center}
+.shade{position:absolute;inset:0;z-index:8;background:rgba(10,15,30,.35);display:none}
+.shade.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rt{border-radius:18px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:14px;color:#fff;min-height:96px;justify-content:center}
+.rt i{font-style:normal;font-size:34px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 4px;border-bottom:1px solid #eef1f6;font-size:16px;font-weight:600}
+.opt small{display:block;color:var(--dim);font-weight:500;font-size:12px}
+.sw{width:52px;height:30px;border-radius:15px;background:#cfd6e2;position:relative;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--green)}.sw.on::after{right:25px}
+.step{display:flex;gap:6px;flex:none}.step button{background:#eef2f8;border-radius:10px;width:38px;height:38px;font-size:18px;font-weight:800}
+.copy{text-align:center;font-size:11px;color:var(--dim);margin-top:14px;line-height:1.6}
+#toast{position:absolute;z-index:10;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#14213d;color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%)}
+/* trip report */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px}
+.stats div{background:#f3f6fb;border-radius:14px;padding:10px 6px;text-align:center}
+.stats b{display:block;font-size:19px}
+.stats small{color:var(--dim);font-size:12px}
+.verdict{border-radius:16px;padding:14px;font-size:15px;line-height:1.7;font-weight:600}
+.verdict.good{background:#e3f7ec;color:#0f5a30}.verdict.better{background:#fff4d6;color:#6b4a00}
+.trip{display:flex;align-items:center;gap:12px;width:100%;text-align:right;padding:12px 4px;border-bottom:1px solid #eef1f6}
+.trip .e{font-size:26px}.trip b{display:block;font-size:15px}.trip small{color:var(--dim)}
+/* markers */
+.car{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.car svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));transition:transform .4s}
+.rep{width:42px;height:42px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.35);border:3px solid #fff;position:relative}
+.rep i{transform:rotate(45deg);font-style:normal;font-size:20px}
+.rep.tt{border-color:#ffe066}
+.drv{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.rlabel{background:var(--c);color:#fff;border-radius:10px;padding:2px 8px;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff;font-family:Cairo,sans-serif}
+#splash{position:absolute;inset:0;z-index:20;background:linear-gradient(160deg,#1f6feb,#14213d);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:30px}
+#splash h1{font-size:54px;line-height:1}
+#splash p{opacity:.85}
+#splash button{margin-top:18px;background:#fff;color:var(--blue);border-radius:16px;padding:14px 30px;font-weight:800;font-size:18px}
+#splash .demo{background:rgba(255,255,255,.15);color:#fff;margin-top:6px;font-size:15px;padding:10px 22px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <div id="search"><span>🔍</span><input id="q" placeholder="رايح فين؟" autocomplete="off" enterkeyhint="search"><button id="btnMic" aria-label="اسأل بالصوت">🎤</button></div>
+  <button class="fab" id="btnMenu" aria-label="القائمة">☰</button>
+</div>
+<div id="results"></div>
+<div id="heard"></div>
+<div id="rec"><i></i>بسجّل الرحلة</div>
+<div id="instr"><div class="ar" id="iArrow">⬆</div><div><b id="iDist">200 م</b><span id="iText">كمّل على الطريق</span></div></div>
+<div id="alert"><div class="ic" id="aIc">💥</div><div><b id="aTitle">حادثة قدامك</b><span id="aSub">بعد 400 متر</span></div></div>
+
+<div id="speed"><b id="spd">0</b><small>كم/س</small></div>
+<button id="btnCenter" aria-label="مكاني">◎</button>
+<button id="btnReport" aria-label="بلّغ">⚠</button>
+
+<div id="routes"><h3 id="rName">—</h3><p class="sub" id="rSub"></p><div id="rList"></div>
+  <div class="row"><button class="go" id="rGo">▶ يلا على الطريق ده</button><button class="ghost" id="rCancel">إلغاء</button></div></div>
+<div id="navbar"><div class="eta"><b id="nEta">--:--</b><span id="nInfo">— كم · — دقيقة</span></div><button id="nEnd">إنهاء</button></div>
+
+<div class="shade" id="shade"></div>
+<div class="sheet" id="shReport"><h3>بلّغ عن إيه؟</h3><div class="grid" id="repGrid"></div><button class="ghost" style="width:100%;margin-top:12px" data-close>إلغاء</button></div>
+<div class="sheet" id="shInfo"><h3 id="infTitle">—</h3><p id="infSub" style="text-align:center;color:var(--dim)"></p>
+  <div id="infBtns" style="display:flex;gap:10px;margin-top:14px"><button class="go" id="infYes" style="background:var(--green)">👍 لسه موجود</button><button class="go" id="infNo" style="background:var(--red)">👎 مش موجود</button></div></div>
+<div class="sheet" id="shTrip"><h3 id="tTitle">📊 تقرير الرحلة</h3><p id="tWhen" style="text-align:center;color:var(--dim);margin:-6px 0 10px"></p>
+  <div class="stats" id="tStats"></div><div class="verdict" id="tVerdict"></div>
+  <div style="display:flex;gap:10px;margin-top:12px"><button class="go" id="tMap">🗺 شوف على الخريطة</button><button class="go" id="tShare" style="background:var(--green)">📤 شارك</button></div>
+  <button class="ghost" style="width:100%;margin-top:10px" data-close>إغلاق</button></div>
+<div class="sheet" id="shTrips"><h3>📊 رحلاتي</h3><div id="tripList"></div><button class="ghost" style="width:100%;margin-top:12px" data-close>إغلاق</button></div>
+<div class="sheet" id="shMenu"><h3>مسار · الإعدادات</h3>
+  <button class="go" id="btnTrips" style="width:100%;margin-bottom:6px;background:#14213d">📊 رحلاتي وتقاريرها</button>
+  <div class="opt" data-k="voice"><div>🔊 التنبيهات الصوتية<small>إرشادات الطريق والتحذيرات</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="record"><div>⏺ سجّل رحلاتي تلقائي<small>وبعد كل رحلة تقرير: كان أحسن طريق ولا لأ</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="share"><div>📡 شارك سرعتي مع السواقين<small>عشان الكل يشوف الزحمة (من غير اسم)</small></div><div class="sw"></div></div>
+  <div class="opt" data-k="night"><div>🌙 الوضع الليلي<small>خريطة غامقة للسواقة بالليل</small></div><div class="sw"></div></div>
+  <div class="opt"><div>🚦 حد السرعة: <b id="limV">80</b> كم/س<small>تنبيه لو عديته</small></div><div class="step"><button data-st="limit:-10">−</button><button data-st="limit:10">+</button></div></div>
+  <div class="opt"><div>⛽ سعر لتر البنزين: <b id="fpV">24.5</b> ج<small>بنزين 92 بعد زيادة 10 ديسمبر 2026 — عدّله لو اتغير</small></div><div class="step"><button data-st="fuelPrice:-0.25">−</button><button data-st="fuelPrice:0.25">+</button></div></div>
+  <div class="opt"><div>🚙 استهلاك العربية: <b id="csV">8</b> لتر/100 كم<small>عشان حساب البنزين لكل طريق</small></div><div class="step"><button data-st="cons:-0.5">−</button><button data-st="cons:0.5">+</button></div></div>
+  <div class="opt"><div>🗄 البلاغات المشتركة<small id="fbState">—</small></div></div>
+  <div class="opt"><div>🛰 الزحمة والحوادث اللحظية (TomTom)<small id="ttState">—</small></div></div>
+  <button class="go" id="btnDemo" style="width:100%;margin-top:14px;background:var(--orange)">🚗 جولة تجريبية (من غير GPS)</button>
+  <div class="copy">© 2026 Techno Logic — Haytham Elsaadany<br>01223999366 · 01066774623<br>بيانات الخريطة © OpenStreetMap · CARTO · OSRM · TomTom</div>
+</div>
+<div id="toast"></div>
+
+<div id="splash"><div style="font-size:70px">🧭</div><h1>مسار</h1><p>3 طرق تختار منهم، وتسألني بصوتك، وبلاغات الناس على الطريق، وتقرير بعد كل رحلة</p>
+  <button id="btnStart">ابدأ</button><button class="demo" id="btnStartDemo">جولة تجريبية</button>
+  <p style="font-size:11px;margin-top:20px;opacity:.7">© 2026 Techno Logic — Haytham Elsaadany</p></div>
+
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="config.js"></script>
+<script>
+"use strict";
+{
+/* ================= constants & settings ================= */
+const TYPES={
+  jam:     {ic:"🚗",name:"زحمة",       col:"#ef3b4a",ttl:30},
+  accident:{ic:"💥",name:"حادثة",      col:"#d1213d",ttl:60},
+  police:  {ic:"👮",name:"لجنة",       col:"#1f6feb",ttl:60},
+  radar:   {ic:"📸",name:"رادار",      col:"#7a3cff",ttl:60*24*7},
+  closed:  {ic:"🚧",name:"طريق مقفول", col:"#ff8a00",ttl:60*6},
+  hazard:  {ic:"⚠️",name:"خطر/مطب",    col:"#e0a800",ttl:120}
+};
+const RCOL=["#1f6feb","#8e44ad","#0d9488"];
+const CAIRO=[30.0444,31.2357];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("masar_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("masar_"+k,JSON.stringify(v))}catch(e){}}};
+const hr=new Date().getHours();
+const S=Object.assign({voice:true,share:true,record:true,night:hr>=18||hr<6,limit:80,fuelPrice:24.5,cons:8},store.get("settings",{}));
+const saveS=()=>store.set("settings",S);
+const UID=store.get("uid",null)||(()=>{const u="u"+Math.random().toString(36).slice(2,10);store.set("uid",u);return u})();
+const Cap=window.Capacitor&&window.Capacitor.Plugins||{};
+const isNative=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const TT=window.MASAR_TOMTOM_KEY||null;
+
+/* ================= geo helpers ================= */
+const R=6371000,rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
+function dist(a,b){const dLat=rad(b[0]-a[0]),dLng=rad(b[1]-a[1]);const x=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function bearing(a,b){const y=Math.sin(rad(b[1]-a[1]))*Math.cos(rad(b[0])),x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));return (deg(Math.atan2(y,x))+360)%360}
+function angDiff(a,b){let d=Math.abs(a-b)%360;return d>180?360-d:d}
+function projSeg(p,a,b){const k=Math.cos(rad(p[0]));const ax=a[1]*k,ay=a[0],bx=b[1]*k,by=b[0],px=p[1]*k,py=p[0];
+  const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));return [dist(p,[ay+dy*t,(ax+dx*t)/k]),t]}
+function distToLine(p,pts){let best=1e18;for(let i=1;i<pts.length;i++){const d=projSeg(p,pts[i-1],pts[i])[0];if(d<best)best=d}return best}
+const fmtD=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+" كم":Math.max(10,Math.round(m/10)*10)+" م";
+const sayD=m=>fmtD(m).replace(" م"," متر").replace("كم","كيلو");
+const fmtMin=s=>{const m=Math.max(1,Math.round(s/60));return m<60?`${m} دقيقة`:`${Math.floor(m/60)} س ${m%60} د`};
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?"دلوقتي":m<60?`من ${m} دقيقة`:`من ${Math.round(m/60)} ساعة`};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ================= map ================= */
+const map=L.map("map",{zoomControl:false}).setView(CAIRO,13);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map);
+if(TT)L.tileLayer(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT}&tileSize=256`,{maxZoom:19,opacity:.7}).addTo(map);
+document.body.classList.toggle("night",S.night);
+const carIcon=L.divIcon({className:"car",html:`<svg id="carSvg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#1f6feb" opacity=".18"/><path d="M22 6 L34 36 L22 29 L10 36 Z" fill="#1f6feb" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,iconSize:[44,44],iconAnchor:[22,22]});
+let me=null,meMarker=null,follow=true,heading=0;
+const altLayer=L.layerGroup().addTo(map);
+const routeLine=L.polyline([],{color:"#1f6feb",weight:8,opacity:.9}).addTo(map);
+const routeDone=L.polyline([],{color:"#9fb6d9",weight:8,opacity:.8}).addTo(map);
+const tripLayer=L.layerGroup().addTo(map);
+const repLayer=L.layerGroup().addTo(map),drvLayer=L.layerGroup().addTo(map);
+map.on("dragstart",()=>{follow=false});
+
+/* ================= voice out / feedback ================= */
+const said=[];
+async function say(t){if(!S.voice||!t)return;said.push(t);
+  try{if(Cap.TextToSpeech){await Cap.TextToSpeech.stop().catch(()=>{});await Cap.TextToSpeech.speak({text:t,lang:"ar-EG",rate:1.0});return}}catch(e){}
+  try{const u=new SpeechSynthesisUtterance(t);u.lang="ar-EG";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+let toastT=0;function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),2400)}
+let alertT=0;function showAlert(ic,title,sub,col){$("aIc").textContent=ic;$("aTitle").textContent=title;$("aSub").textContent=sub;$("alert").style.borderRightColor=col||"#ef3b4a";
+  $("alert").classList.add("on");clearTimeout(alertT);alertT=setTimeout(()=>$("alert").classList.remove("on"),6000)}
+
+/* ================= shared reports (Firebase or local) ================= */
+const DB={mode:"local",reports:{},drivers:{},ref:null,
+  async init(){
+    if(window.MASAR_FIREBASE){try{
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js");
+      firebase.initializeApp(window.MASAR_FIREBASE);this.ref=firebase.database();this.mode="firebase";
+      this.ref.ref("reports").on("value",s=>{this.reports=s.val()||{};drawReports()});
+      this.ref.ref("live").on("value",s=>{this.drivers=s.val()||{};drawDrivers()});
+    }catch(e){console.warn("firebase failed",e);this.mode="local"}}
+    if(this.mode==="local"){this.reports=store.get("reports",{});drawReports()}
+    $("fbState").textContent=this.mode==="firebase"?"✅ متصل — البلاغات بتوصل لكل الناس":"📱 محلي — على الموبايل ده بس (شوف README)";
+    $("ttState").textContent=TT?"✅ شغال — حوادث وزحمة لحظية وطرق محسوبة بالزحمة":"⏸ مش مفعّل — محتاج مفتاح مجاني (شوف README)";
+  },
+  add(r){const id="r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    if(this.mode==="firebase")this.ref.ref("reports/"+id).set(r);else{this.reports[id]=r;store.set("reports",this.reports);drawReports()}return id},
+  vote(id,up){const r=this.reports[id];if(!r)return;
+    if(this.mode==="firebase"){this.ref.ref("reports/"+id+"/"+(up?"up":"down")).transaction(v=>(v||0)+1);if(up)this.ref.ref("reports/"+id+"/ts").set(Date.now())}
+    else{r[up?"up":"down"]=(r[up?"up":"down"]||0)+1;if(up)r.ts=Date.now();store.set("reports",this.reports);drawReports()}},
+  live(p){if(this.mode!=="firebase"||!S.share)return;this.ref.ref("live/"+UID).set(p)}
+};
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function alive(r){const T=TYPES[r.t];return T&&Date.now()-r.ts<T.ttl*60000&&(r.down||0)<3+(r.up||0)}
+/* live incidents from TomTom */
+const INC={};let incAt=0;
+const TT_CAT={1:"accident",6:"jam",7:"closed",8:"closed",9:"hazard",14:"hazard",2:"hazard",3:"hazard",4:"hazard",5:"hazard",10:"hazard",11:"hazard"};
+async function fetchIncidents(b){if(!TT)return;try{
+  const fields="{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description},from,to,delay,startTime}}}";
+  const url=`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${TT}&bbox=${b[1]},${b[0]},${b[3]},${b[2]}&fields=${encodeURIComponent(fields)}&language=ar-SA&timeValidityFilter=present`;
+  const j=await (await fetch(url)).json();
+  for(const inc of j.incidents||[]){const p=inc.properties,t=TT_CAT[p.iconCategory];if(!t)continue;let c=inc.geometry.coordinates;if(inc.geometry.type==="LineString")c=c[Math.floor(c.length/2)];
+    INC["tt"+p.id]={t,lat:c[1],lng:c[0],ts:p.startTime?Date.parse(p.startTime):Date.now(),src:"tomtom",desc:(p.events||[]).map(e=>e.description).join("، "),road:[p.from,p.to].filter(Boolean).join(" ← "),delay:p.delay||0,up:0,down:0}}
+  incAt=Date.now();drawReports()}catch(e){console.warn("incidents",e)}}
+function allReports(){const out=[];for(const [id,r] of Object.entries(DB.reports))if(alive(r))out.push([id,r]);for(const [id,r] of Object.entries(INC))out.push([id,r]);return out}
+function drawReports(){repLayer.clearLayers();
+  for(const [id,r] of allReports()){const T=TYPES[r.t];
+    const m=L.marker([r.lat,r.lng],{icon:L.divIcon({className:"",html:`<div class="rep${r.src?" tt":""}" style="background:${T.col}"><i>${T.ic}</i></div>`,iconSize:[42,42],iconAnchor:[21,42]})}).addTo(repLayer);
+    m.on("click",()=>openInfo(id))}}
+function drawDrivers(){drvLayer.clearLayers();for(const [u,d] of Object.entries(DB.drivers)){if(u===UID||Date.now()-d.ts>5*60000)continue;
+  const c=d.spd<15?"#ef3b4a":d.spd<40?"#ff8a00":"#18a957";L.marker([d.lat,d.lng],{icon:L.divIcon({className:"",html:`<div class="drv" style="background:${c}"></div>`,iconSize:[14,14],iconAnchor:[7,7]}),interactive:false}).addTo(drvLayer)}}
+
+/* ================= reporting ================= */
+$("repGrid").innerHTML=Object.entries(TYPES).map(([k,T])=>`<button class="rt" data-t="${k}" style="background:${T.col}"><i>${T.ic}</i>${T.name}</button>`).join("");
+function report(t){if(!me){toast("مستني الـ GPS يحدد مكانك…");return false}DB.add({t,lat:me[0],lng:me[1],ts:Date.now(),up:0,down:0,by:UID,dir:Math.round(heading)});vib(80);toast(`✅ اتبلّغ: ${TYPES[t].name} — شكراً!`);return true}
+$("repGrid").onclick=e=>{const b=e.target.closest(".rt");if(!b)return;if(report(b.dataset.t)){closeSheets();say(`شكراً، تم تسجيل ${TYPES[b.dataset.t].name}`)}};
+let infoId=null;
+function openInfo(id){const r=DB.reports[id]||INC[id];if(!r)return;infoId=id;const T=TYPES[r.t];$("infTitle").textContent=`${T.ic} ${T.name}`;
+  $("infSub").innerHTML=r.src?`${esc(r.desc||"")}<br>${esc(r.road||"")}${r.delay?` · تأخير ${fmtMin(r.delay)}`:""}<br><small>المصدر: TomTom (بيانات لحظية)</small>`
+    :`${ago(r.ts)}${me?" · على بعد "+fmtD(dist(me,[r.lat,r.lng])):""} · 👍 ${r.up||0} · 👎 ${r.down||0}`;
+  $("infBtns").style.display=r.src?"none":"flex";openSheet("shInfo")}
+$("infYes").onclick=()=>{DB.vote(infoId,true);closeSheets();toast("👍 شكراً على التأكيد")};
+$("infNo").onclick=()=>{DB.vote(infoId,false);closeSheets();toast("👎 شكراً، هنشيله لو اتأكد")};
+
+/* ================= sheets & settings ================= */
+function openSheet(id){closeSheets();$(id).classList.add("on");$("shade").classList.add("on")}
+function closeSheets(){document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("on"));$("shade").classList.remove("on")}
+$("shade").onclick=closeSheets;document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheets);
+$("btnReport").onclick=()=>openSheet("shReport");
+$("btnMenu").onclick=()=>{renderMenu();openSheet("shMenu")};
+function renderMenu(){document.querySelectorAll("#shMenu .opt[data-k]").forEach(o=>o.querySelector(".sw").classList.toggle("on",!!S[o.dataset.k]));
+  $("limV").textContent=S.limit;$("fpV").textContent=S.fuelPrice;$("csV").textContent=S.cons}
+document.querySelectorAll("#shMenu .opt[data-k]").forEach(o=>o.onclick=()=>{const k=o.dataset.k;S[k]=!S[k];saveS();renderMenu();
+  if(k==="night")document.body.classList.toggle("night",S.night);if(k==="share"&&!S.share&&DB.mode==="firebase")DB.ref.ref("live/"+UID).remove()});
+document.querySelectorAll("[data-st]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [k,v]=b.dataset.st.split(":");const lim={limit:[20,180],fuelPrice:[5,100],cons:[3,25]}[k];
+  S[k]=Math.round(Math.min(lim[1],Math.max(lim[0],S[k]+ +v))*100)/100;saveS();renderMenu()});
+$("btnCenter").onclick=()=>{follow=true;if(me)map.setView(me,Math.max(map.getZoom(),16))};
+
+/* ================= routing (TomTom with traffic, or OSRM) ================= */
+const ARROW={left:"⬅",right:"➡","slight left":"↖","slight right":"↗","sharp left":"↙","sharp right":"↘",straight:"⬆",uturn:"↩",round:"🔄",arrive:"🏁"};
+function osrmText(m,name){const mod=m.modifier||"straight",on=name?` على ${name}`:"";
+  const side={left:"شمال","slight left":"شمال شوية","sharp left":"شمال حاد",right:"يمين","slight right":"يمين شوية","sharp right":"يمين حاد",straight:"على طول",uturn:"ارجع"}[mod]||"";
+  switch(m.type){case "arrive":return "وصلت لوجهتك";case "depart":return "ابدأ"+on;
+    case "roundabout":case "rotary":case "exit roundabout":return `في الدوران خد المخرج ${["","الأول","التاني","التالت","الرابع","الخامس"][m.exit]||m.exit||""}`+on;
+    case "turn":case "end of road":return (mod==="uturn"?"لف وارجع":`خش ${side}`)+on;
+    case "fork":case "off ramp":case "on ramp":case "merge":return `خليك ${side}`+on;
+    default:return (mod==="straight"?"كمّل على طول":`خليك ${side}`)+on}}
+function finishRoute(r){r.cum=[0];for(let i=1;i<r.pts.length;i++)r.cum.push(r.cum[i-1]+dist(r.pts[i-1],r.pts[i]));if(!r.len)r.len=r.cum[r.cum.length-1];
+  r.steps.forEach(s=>{if(s.idx==null)s.idx=nearestIdx(r.pts,s.loc)});
+  /* road names by distance travelled on each */
+  const roads={};r.steps.forEach((s,i)=>{const nx=r.steps[i+1];const d=nx?r.cum[nx.idx]-r.cum[s.idx]:0;if(s.name&&d>0)roads[s.name]=(roads[s.name]||0)+d});
+  r.roads=Object.entries(roads).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+  r.turns=r.steps.filter(s=>s.turn).length;return r}
+function nearestIdx(pts,p){let best=1e18,bi=0;for(let i=0;i<pts.length;i++){const d=dist(p,pts[i]);if(d<best){best=d;bi=i}}return bi}
+async function osrmRoutes(a,b){
+  const j=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson&steps=true&alternatives=3`)).json();
+  if(!j.routes||!j.routes.length)throw new Error("no route");
+  return j.routes.slice(0,3).map(rt=>{const steps=[];rt.legs.forEach(l=>l.steps.forEach(s=>{const m=s.maneuver;
+      steps.push({loc:[m.location[1],m.location[0]],name:s.name||"",type:m.type==="arrive"?"arrive":m.type==="depart"?"depart":"",turn:["turn","roundabout","rotary","end of road","fork"].includes(m.type),
+        text:osrmText(m,s.name),arrow:m.type==="arrive"?"arrive":(m.type.includes("round")||m.type==="rotary")?"round":(m.modifier||"straight")})}));
+    return finishRoute({pts:rt.geometry.coordinates.map(c=>[c[1],c[0]]),steps,dur:rt.duration,len:rt.distance,delay:0,src:"osrm"})})}
+const TT_ARROW={TURN_LEFT:"left",TURN_RIGHT:"right",KEEP_LEFT:"slight left",KEEP_RIGHT:"slight right",BEAR_LEFT:"slight left",BEAR_RIGHT:"slight right",SHARP_LEFT:"sharp left",SHARP_RIGHT:"sharp right",MAKE_UTURN:"uturn",ARRIVE:"arrive",ARRIVE_LEFT:"arrive",ARRIVE_RIGHT:"arrive"};
+async function ttRoutes(a,b){
+  const j=await (await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${a[0]},${a[1]}:${b[0]},${b[1]}/json?key=${TT}&maxAlternatives=2&traffic=true&instructionsType=text&language=ar&travelMode=car&routeType=fastest`)).json();
+  if(!j.routes||!j.routes.length)throw new Error("no route");
+  return j.routes.map(rt=>{const pts=rt.legs.flatMap(l=>l.points.map(p=>[p.latitude,p.longitude]));
+    const steps=(rt.guidance?.instructions||[]).map(ins=>{const mv=ins.maneuver||"";return {loc:[ins.point.latitude,ins.point.longitude],idx:ins.pointIndex,name:ins.street||ins.roadNumbers?.[0]||"",
+      type:mv.startsWith("ARRIVE")?"arrive":mv==="DEPART"?"depart":"",turn:/TURN|ROUNDABOUT|UTURN|SHARP/.test(mv),text:ins.message||"",arrow:mv.includes("ROUNDABOUT")?"round":TT_ARROW[mv]||"straight"}});
+    return finishRoute({pts,steps,dur:rt.summary.travelTimeInSeconds,len:rt.summary.lengthInMeters,delay:rt.summary.trafficDelayInSeconds||0,src:"tomtom"})})}
+async function getRoutes(a,b){if(TT){try{return await ttRoutes(a,b)}catch(e){console.warn("tomtom route",e)}}return await osrmRoutes(a,b)}
+
+/* ---------- compare the options ---------- */
+function analyze(routes){
+  const reps=allReports();
+  routes.forEach(r=>{
+    r.fuel=r.len/1000*S.cons/100*(1+.6*(r.delay||0)/Math.max(r.dur,1))+r.turns*.004;r.cost=r.fuel*S.fuelPrice;
+    r.hits={};for(const [,p] of reps){if(distToLine([p.lat,p.lng],r.pts)<60)r.hits[p.t]=(r.hits[p.t]||0)+1}
+    r.slow=Object.values(DB.drivers).filter(d=>Date.now()-d.ts<5*60000&&d.spd<15&&distToLine([d.lat,d.lng],r.pts)<60).length;
+    r.score=r.dur/60+r.fuel*6+(r.hits.accident||0)*4+(r.hits.closed||0)*25+(r.hits.jam||0)*3+r.slow*1.5;
+  });
+  const min=k=>Math.min(...routes.map(r=>r[k]));const fastest=min("dur"),shortest=min("len"),cheapest=min("fuel"),fewT=min("turns");
+  const best=routes.reduce((a,b)=>b.score<a.score?b:a);best.best=true;
+  routes.forEach(r=>{const pro=[],con=[];
+    if(r.dur===fastest&&routes.length>1)pro.push("الأسرع");else con.push(`أبطأ بـ ${fmtMin(r.dur-fastest)}`);
+    if(r.len===shortest&&routes.length>1)pro.push("أقصر مسافة");else if(r.len-shortest>300)con.push(`أطول بـ ${fmtD(r.len-shortest)}`);
+    if(r.fuel===cheapest&&routes.length>1)pro.push("أوفر بنزين");
+    if(r.turns===fewT&&routes.length>1)pro.push("لف أقل");
+    const nh=Object.values(r.hits).reduce((a,b)=>a+b,0);if(!nh&&!r.slow)pro.push("مفيش بلاغات");
+    for(const [t,n] of Object.entries(r.hits))con.push(`${TYPES[t].ic} ${n>1?n+" ":""}${TYPES[t].name}`);
+    if(r.slow)con.push(`🐢 زحمة (${r.slow} عربية بطيئة)`);if(r.delay>120)con.push(`تأخير زحمة ${fmtMin(r.delay)}`);
+    r.pro=pro;r.con=con});
+  const others=routes.filter(r=>r!==best);
+  best.why=!others.length?"أحسن طريق متاح":best.dur===fastest&&best.fuel===cheapest?"الأسرع والأوفر":best.dur===fastest?"الأسرع":Object.keys(others.reduce((a,r)=>Object.assign(a,r.hits),{})).length?"بيتفادى المشاكل اللي على الطرق التانية":"أحسن توازن بين الوقت والبنزين";
+  return routes}
+
+/* ================= search, voice & route choice ================= */
+let searchT=0;
+$("q").addEventListener("input",()=>{clearTimeout(searchT);const q=$("q").value.trim();if(q.length<2){$("results").style.display="none";return}searchT=setTimeout(()=>showSearch(q),450)});
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(searchT);showSearch($("q").value.trim())}});
+async function geocode(q){const c=me||[map.getCenter().lat,map.getCenter().lng];
+  const url=`https://nominatim.openstreetmap.org/search?format=json&limit=7&countrycodes=eg&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c[1]-1},${c[0]+1},${c[1]+1},${c[0]-1}`;
+  return await (await fetch(url,{headers:{"Accept":"application/json"}})).json()}
+async function showSearch(q){try{const res=await geocode(q);
+    $("results").innerHTML=res.length?res.map((r,i)=>`<button data-i="${i}">${esc(r.display_name.split(",")[0])}<small>${esc(r.display_name.split(",").slice(1,4).join("،"))}</small></button>`).join(""):`<button disabled>مفيش نتايج</button>`;
+    $("results").style.display="block";$("results").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;const r=res[+b.dataset.i];$("results").style.display="none";$("q").blur();
+      planRoute([+r.lat,+r.lon],r.display_name.split(",")[0])}}catch(e){toast("مفيش إنترنت أو البحث مش متاح")}}
+
+/* ---- voice in ---- */
+async function listen(){
+  if(Cap.SpeechRecognition){try{const av=await Cap.SpeechRecognition.available();if(av.available){await Cap.SpeechRecognition.requestPermissions().catch(()=>{});
+    const r=await Cap.SpeechRecognition.start({language:"ar-EG",maxResults:3,prompt:"قول رايح فين، أو بلّغ عن حاجة",partialResults:false,popup:true});return (r.matches||[])[0]||""}}catch(e){console.warn(e)}}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  return await new Promise(ok=>{const r=new SR();r.lang="ar-EG";r.maxAlternatives=1;r.onresult=e=>ok(e.results[0][0].transcript);r.onerror=()=>ok("");r.onend=()=>ok("");r.start()})}
+const norm=t=>t.replace(/[\u064B-\u0652]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").trim();
+const STOP=new Set(["عاوز","عايز","عاوزه","عايزه","نفسي","اروح","روح","نروح","وديني","وصلني","خدني","على","علي","الى","لحد","لغايه","امشي","نمشي","اطلع","ازاي","ازاى","ازي","طريق","اقرب","احسن","فين","يا","مسار","انا","ممكن","لو","سمحت","من","فضلك","المكان","عند","هو","ايه","يلا","بقى","دلوقتي","ل"]);
+const VREP=[[/حادث/,"accident"],[/(لجنه|كمين|بوليس|شرطه)/,"police"],[/رادار/,"radar"],[/(زحمه|واقف)/,"jam"],[/(مقفول|قافلين|اغلاق)/,"closed"],[/(مطب|حفره|خطر|عطلان)/,"hazard"]];
+async function handleVoice(raw){const t=norm(raw);$("heard").textContent="🎤 "+raw;$("heard").style.display="block";setTimeout(()=>$("heard").style.display="none",4000);
+  if(/(بلغ|فيه|في)\s/.test(t+" ")||/^(حادث|لجنه|كمين|رادار|زحمه|مطب)/.test(t)){for(const [re,k] of VREP)if(re.test(t)){if(report(k))say(`تمام، سجلت ${TYPES[k].name} في مكانك`);return}}
+  if(/(هوصل|اوصل امتي|فاضل قد|فاضل كام|باقي كام)/.test(t)){if(nav&&R0)say($("nInfo").textContent.replace("كم","كيلو"));else say("انت مش ماشي على طريق دلوقتي");return}
+  if(/^(الغي|انهي|وقف|خلاص)/.test(t)){if(nav){endNav(true);say("تمام، لغيت الطريق")}return}
+  let words=t.split(/\s+/).filter(w=>w&&!STOP.has(w));if(words[0]&&words[0].startsWith("ل")&&words[0].length>3&&!STOP.has(words[0]))words[0]=words[0].slice(1);
+  const q=words.join(" ");if(!q){say("مسمعتش المكان، قول تاني");return}
+  $("q").value=q;try{const res=await geocode(q);if(!res.length){say(`مش لاقي ${q}، جرّب تقول اسم تاني`);showSearch(q);return}
+    const r=res[0];await planRoute([+r.lat,+r.lon],r.display_name.split(",")[0],true)}catch(e){say("مفيش إنترنت دلوقتي")}}
+$("btnMic").onclick=async()=>{$("btnMic").classList.add("rec");const t=await listen();$("btnMic").classList.remove("rec");
+  if(t===null){toast("الجهاز مش بيدعم الكلام — اكتب المكان");$("q").focus();return}if(!t){toast("مسمعتش حاجة، جرّب تاني");return}handleVoice(t)};
+
+/* ---- route options ---- */
+let ROUTES=[],sel=0,R0=null,dest=null,destName="",destMarker=null;
+async function planRoute(to,name,spoken){if(!me){toast("مستني الـ GPS يحدد مكانك…");return}
+  dest=to;destName=name;toast("بدوّر على أحسن 3 طرق…");
+  try{ROUTES=analyze(await getRoutes(me,to))}catch(e){toast("مش قادر أجيب الطريق");return}
+  if(TT){const bb=L.latLngBounds(ROUTES.flatMap(r=>r.pts));await fetchIncidents([bb.getSouth(),bb.getWest(),bb.getNorth(),bb.getEast()]);ROUTES=analyze(ROUTES)}
+  sel=ROUTES.findIndex(r=>r.best);if(destMarker)destMarker.remove();
+  destMarker=L.marker(to,{icon:L.divIcon({className:"",html:`<div style="font-size:34px;transform:translate(-4px,-30px)">🏁</div>`,iconSize:[1,1]})}).addTo(map);
+  drawOptions();follow=false;
+  const all=L.latLngBounds(ROUTES.flatMap(r=>r.pts));map.fitBounds(all,{paddingTopLeft:[40,90],paddingBottomRight:[40,Math.min(innerHeight*.6,420)]});
+  const b=ROUTES[sel],past=pastTripTo(to);
+  $("rName").textContent="🏁 "+name;$("rSub").textContent=`${ROUTES.length} ${ROUTES.length>1?"طرق":"طريق"} · ${TT?"محسوبة بالزحمة اللحظية":"من غير زحمة لحظية"}${past?` · 📊 المرة اللي فاتت: ${fmtMin(past.dur)}`:""}`;
+  $("routes").style.display="block";$("top").style.display="none";
+  if(spoken)say(`لقيت ${ROUTES.length>1?ROUTES.length+" طرق":"طريق"} لـ ${name}. أحسنهم${b.roads[0]?" عن طريق "+b.roads[0]:""}، ${fmtMin(b.dur)} و ${sayD(b.len)}، وبنزين حوالي ${Math.round(b.cost)} جنيه. دوس يلا عشان نبدأ`)}
+function drawOptions(){altLayer.clearLayers();routeLine.setLatLngs([]);
+  ROUTES.forEach((r,i)=>{if(i===sel)return;L.polyline(r.pts,{color:RCOL[i],weight:6,opacity:.45}).on("click",()=>{sel=i;drawOptions()}).addTo(altLayer)});
+  const r=ROUTES[sel];L.polyline(r.pts,{color:"#fff",weight:12,opacity:.9}).addTo(altLayer);L.polyline(r.pts,{color:RCOL[sel],weight:8,opacity:.95}).addTo(altLayer);
+  ROUTES.forEach((r,i)=>{const mid=r.pts[Math.floor(r.pts.length*(.35+i*.15))];L.marker(mid,{icon:L.divIcon({className:"",html:`<div class="rlabel" style="--c:${RCOL[i]}">${fmtMin(r.dur)}</div>`,iconSize:[1,1]}),interactive:true}).on("click",()=>{sel=i;drawOptions()}).addTo(altLayer)});
+  $("rList").innerHTML=ROUTES.map((r,i)=>`<button class="rc${i===sel?" sel":""}" data-i="${i}" style="--c:${RCOL[i]}"><span class="dot"></span>
+    ${r.best?`<span class="best">⭐ المقترح — ${esc(r.why)}</span>`:""}
+    <div class="hd"><b>${fmtMin(r.dur)}</b><span>${fmtD(r.len)} · ⛽ ${r.fuel.toFixed(1)} لتر ≈ ${Math.round(r.cost)} ج</span></div>
+    <div class="via">${r.roads.length?"عن طريق "+r.roads.map(esc).join(" ← "):"طريق "+(i+1)}</div>
+    <div class="pc">${r.pro.map(p=>`<span class="pro">✓ ${p}</span>`).join("")}${r.con.map(p=>`<span class="con">✗ ${p}</span>`).join("")}<span class="inf">↪ ${r.turns} لفة</span></div></button>`).join("");
+}
+$("rList").onclick=e=>{const b=e.target.closest(".rc");if(!b)return;sel=+b.dataset.i;drawOptions()};
+$("rCancel").onclick=()=>endNav(true);
+$("rGo").onclick=()=>{R0=ROUTES[sel];startNav()};
+
+/* ================= navigation ================= */
+let nav=false,curIdx=0,spokenStep={},offCount=0;
+function startNav(){nav=true;curIdx=0;spokenStep={};offCount=0;follow=true;altLayer.clearLayers();routeLine.setLatLngs(R0.pts);
+  $("routes").style.display="none";$("navbar").style.display="flex";$("top").style.display="none";$("instr").style.display="flex";$("results").style.display="none";
+  document.documentElement.style.setProperty("--sheet","84px");keepAwake(true);if(me)map.setView(me,17);
+  if(TRIP.cur)TRIP.cur.dest=destName;
+  say(`يلا بينا${R0.roads[0]?" عن طريق "+R0.roads[0]:""}. المسافة ${sayD(R0.len)}`);updateNav()}
+function endNav(cancel){nav=false;R0=null;ROUTES=[];altLayer.clearLayers();routeLine.setLatLngs([]);routeDone.setLatLngs([]);if(destMarker){destMarker.remove();destMarker=null}
+  $("routes").style.display="none";$("navbar").style.display="none";$("instr").style.display="none";$("top").style.display="flex";document.documentElement.style.setProperty("--sheet","0px");keepAwake(demo.on);follow=true}
+$("nEnd").onclick=()=>{endNav(true);say("تم إنهاء الطريق");finishTrip("ended")};
+function updateNav(){if(!nav||!R0||!me)return;
+  let best=1e18,bi=curIdx+1,bt=0;for(let i=Math.max(1,curIdx-5);i<Math.min(R0.pts.length,curIdx+80);i++){const [d,t]=projSeg(me,R0.pts[i-1],R0.pts[i]);if(d<best){best=d;bi=i;bt=t}}
+  curIdx=bi-1;const along=R0.cum[bi-1]+(R0.cum[bi]-R0.cum[bi-1])*bt;
+  routeDone.setLatLngs(R0.pts.slice(0,bi).concat([me]));routeLine.setLatLngs([me].concat(R0.pts.slice(bi)));
+  if(best>70&&!demo.on){if(++offCount>=3){offCount=0;toast("بغيّر الطريق…");say("بحسب طريق جديد");getRoutes(me,dest).then(rs=>{R0=analyze(rs).find(r=>r.best);curIdx=0;spokenStep={};routeLine.setLatLngs(R0.pts)}).catch(()=>{})}}else offCount=0;
+  const total=R0.cum[R0.cum.length-1],left=total-along;
+  if(left<35){say("وصلت لوجهتك. حمد الله على السلامة");toast("🏁 وصلت!");endNav();finishTrip("arrived");return}
+  const st=R0.steps.find(s=>R0.cum[s.idx]>along+5&&s.type!=="depart")||R0.steps[R0.steps.length-1];
+  const dNext=Math.max(0,R0.cum[st.idx]-along);
+  $("iArrow").textContent=ARROW[st.arrow]||"⬆";$("iDist").textContent=fmtD(dNext);$("iText").textContent=st.text;
+  const key=st.idx;
+  if(dNext<400&&dNext>150&&!spokenStep[key+"a"]){spokenStep[key+"a"]=1;say(st.type==="arrive"?`هتوصل بعد ${sayD(dNext)}`:`بعد ${sayD(dNext)}، ${st.text}`)}
+  else if(dNext<=60&&!spokenStep[key+"b"]&&st.type!=="arrive"){spokenStep[key+"b"]=1;say(st.text)}
+  const etaS=R0.dur*left/total;$("nEta").textContent=new Date(Date.now()+etaS*1000).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
+  $("nInfo").textContent=`${fmtD(left)} · ${fmtMin(etaS)}`}
+
+/* ================= alerts ahead ================= */
+const warned={};let lastLimitWarn=0;
+function checkAhead(kmh){if(!me)return;
+  for(const [id,r] of allReports()){if(warned[id]||r.by===UID)continue;const p=[r.lat,r.lng],d=dist(me,p);
+    const ahead=kmh<8||angDiff(bearing(me,p),heading)<50;const range=kmh>70?900:kmh>30?600:300;
+    if(d<range&&ahead){warned[id]=1;const T=TYPES[r.t];showAlert(T.ic,`${T.name} قدامك`,`بعد ${fmtD(d)} · ${r.src?"TomTom":ago(r.ts)}`,T.col);vib([200,100,200]);say(`انتبه، ${T.name} بعد ${sayD(d)}`)}}
+  if(kmh>S.limit+3&&Date.now()-lastLimitWarn>30000){lastLimitWarn=Date.now();vib([300,100,300]);say("انت عديت حد السرعة، هدّي شوية");showAlert("🚦","هدّي السرعة",`${Math.round(kmh)} من ${S.limit} كم/س`,"#ef3b4a")}}
+
+/* ================= trip recorder & report ================= */
+const TRIP={cur:null};
+function recordPos(p,kmh){if(!S.record)return;const now=Date.now();
+  if(!TRIP.cur){if(kmh>10&&now>(TRIP.cool||0)){TRIP.cur={id:"t"+now,start:now,pts:[p],dist:0,max:0,stop:0,last:now,lastMove:now,dest:destName||null,demo:demo.on};$("rec").style.display="block"}return}
+  const c=TRIP.cur,l=c.pts[c.pts.length-1],d=dist(l,p);if(d>15){c.pts.push(p);c.dist+=d}
+  c.max=Math.max(c.max,kmh);if(kmh<3)c.stop+=(now-c.last)/1000;else c.lastMove=now;c.last=now;
+  if(now-c.lastMove>5*60000)finishTrip("stopped")}
+async function finishTrip(why){const c=TRIP.cur;TRIP.cur=null;TRIP.cool=Date.now()+3*60000;$("rec").style.display="none";if(!c||c.dist<400)return;
+  c.end=c.lastMove;c.dur=Math.max(60,(c.end-c.start)/1000);c.fuel=c.dist/1000*S.cons/100;c.cost=c.fuel*S.fuelPrice;c.avg=Math.min(c.max||999,c.dist/c.dur*3.6);
+  const a=c.pts[0],b=c.pts[c.pts.length-1];
+  try{const rs=analyze(await getRoutes(a,b));const fast=rs.reduce((x,y)=>y.dur<x.dur?y:x),short=rs.reduce((x,y)=>y.len<x.len?y:x);
+    const onBest=c.pts.filter(p=>distToLine(p,fast.pts)<80).length/c.pts.length;
+    c.cmp={len:fast.len,dur:fast.dur,roads:fast.roads,overlap:onBest,shortLen:short.len,src:fast.src,pts:thin(fast.pts,150)}}catch(e){c.cmp=null}
+  c.pts=thin(c.pts,250);const hist=store.get("trips",[]);hist.unshift(c);store.set("trips",hist.slice(0,40));
+  showTrip(c,true)}
+const thin=(pts,n)=>pts.length<=n?pts:pts.filter((_,i)=>i%Math.ceil(pts.length/n)===0||i===pts.length-1);
+function verdictOf(c){const m=c.cmp;if(!m)return{cls:"good",txt:"مقدرتش أقارن بطرق تانية دلوقتي (مفيش إنترنت). الرحلة اتسجلت وهتلاقيها في رحلاتي."};
+  const save=c.dur-m.dur,km=(c.dist-m.len)/1000;
+  if(m.overlap>.8||save<120)return{cls:"good",emoji:"👍",txt:`مشيت على أحسن طريق${m.overlap>.8?` (${Math.round(m.overlap*100)}% من رحلتك على الطريق الأسرع)`:""}. مفيش طريق تاني كان هيفرق معاك بشكل يستاهل.`};
+  return{cls:"better",emoji:"💡",txt:`فيه طريق أحسن للمرة الجاية: ${m.roads.length?"عن طريق <b>"+m.roads.map(esc).join(" ← ")+"</b>":"الطريق المقترح"}. كان هياخد حوالي ${fmtMin(m.dur)} بدل ${fmtMin(c.dur)}${km>0.3?`، وأقصر بـ ${km.toFixed(1)} كم`:""}، يعني توفير ≈ ${fmtMin(save)} و ${Math.max(0,km*S.cons/100*S.fuelPrice).toFixed(0)} جنيه بنزين.${m.src==="tomtom"?"":" (المقارنة من غير زحمة لحظية)"}`}}
+let tripShown=null;
+function showTrip(c,announce){tripShown=c;const v=verdictOf(c);
+  $("tTitle").textContent=`📊 تقرير الرحلة${c.dest?" — "+c.dest:""}`;$("tWhen").textContent=new Date(c.start).toLocaleString("ar-EG",{weekday:"long",hour:"numeric",minute:"2-digit",day:"numeric",month:"long"});
+  $("tStats").innerHTML=[["المسافة",fmtD(c.dist)],["الوقت",fmtMin(c.dur)],["متوسط السرعة",Math.round(c.avg)+" كم/س"],["أقصى سرعة",Math.round(c.max)+" كم/س"],["وقفات",c.stop<30?"مفيش":fmtMin(c.stop)],["البنزين",`${c.fuel.toFixed(1)} ل ≈ ${Math.round(c.cost)} ج`]]
+    .map(([k,v])=>`<div><b>${v}</b><small>${k}</small></div>`).join("");
+  $("tVerdict").className="verdict "+v.cls;$("tVerdict").innerHTML=(v.emoji||"")+" "+v.txt;openSheet("shTrip");
+  if(announce)say(v.cls==="good"?`وصلت. ${fmtD(c.dist).replace("كم","كيلو")} في ${fmtMin(c.dur)}. ومشيت على أحسن طريق`:`وصلت. فيه طريق أسرع للمرة الجاية، شوف التقرير`)}
+$("tMap").onclick=()=>{const c=tripShown;if(!c)return;closeSheets();tripLayer.clearLayers();
+  L.polyline(c.pts,{color:"#ff8a00",weight:7,opacity:.9}).addTo(tripLayer);if(c.cmp)L.polyline(c.cmp.pts,{color:"#18a957",weight:6,opacity:.9,dashArray:"10 10"}).addTo(tripLayer);
+  follow=false;map.fitBounds(L.latLngBounds(c.pts.concat(c.cmp?c.cmp.pts:[])),{padding:[50,50]});toast("🟠 طريقك  ·  🟢 الطريق الأسرع");setTimeout(()=>tripLayer.clearLayers(),20000)};
+$("tShare").onclick=async()=>{const c=tripShown;if(!c)return;const v=verdictOf(c);
+  const text=`📊 تقرير رحلة من مسار\n${c.dest?"🏁 "+c.dest+"\n":""}📏 ${fmtD(c.dist)} · ⏱ ${fmtMin(c.dur)} · ⛽ ${Math.round(c.cost)} ج\n${v.txt.replace(/<[^>]+>/g,"")}\n— مسار · Techno Logic`;
+  try{if(Cap.Share){await Cap.Share.share({title:"تقرير الرحلة",text});return}if(navigator.share){await navigator.share({text});return}await navigator.clipboard.writeText(text);toast("📋 اتنسخ التقرير")}catch(e){}};
+function pastTripTo(p){const h=store.get("trips",[]).filter(t=>dist(t.pts[t.pts.length-1],p)<600);return h[0]||null}
+$("btnTrips").onclick=()=>{const h=store.get("trips",[]);
+  $("tripList").innerHTML=h.length?h.map((c,i)=>`<button class="trip" data-i="${i}"><span class="e">${verdictOf(c).emoji||"🚗"}</span><span><b>${esc(c.dest||"رحلة")} · ${fmtD(c.dist)} · ${fmtMin(c.dur)}</b><small>${new Date(c.start).toLocaleString("ar-EG",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</small></span></button>`).join("")
+    :`<p style="text-align:center;color:var(--dim)">لسه مفيش رحلات. أول ما تسوق هسجّل لوحدي.</p>`;
+  openSheet("shTrips")};
+$("tripList").onclick=e=>{const b=e.target.closest(".trip");if(b)showTrip(store.get("trips",[])[+b.dataset.i])};
+
+/* ================= position updates ================= */
+let lastPos=null,lastLive=0,lastT=0,smooth=0;
+function onPos(lat,lng,spdMs,hdg){const p=[lat,lng],now=Date.now();
+  if((spdMs==null||isNaN(spdMs))&&lastPos&&lastT){const dt=(now-lastT)/1000;spdMs=dt>0?dist(lastPos,p)/dt:0}
+  smooth=smooth*.6+(spdMs||0)*.4;spdMs=smooth;lastT=now;
+  if(lastPos&&dist(lastPos,p)>3)heading=hdg!=null&&!isNaN(hdg)&&spdMs>1?hdg:bearing(lastPos,p);
+  lastPos=p;me=p;const kmh=Math.max(0,spdMs*3.6);
+  if(!meMarker){meMarker=L.marker(p,{icon:carIcon,zIndexOffset:1000}).addTo(map);map.setView(p,16);if(TT)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15])}else meMarker.setLatLng(p);
+  const svg=document.getElementById("carSvg");if(svg)svg.style.transform=`rotate(${heading}deg)`;
+  $("spd").textContent=Math.round(kmh);$("speed").classList.toggle("fast",kmh>S.limit);
+  if(follow)map.panTo(p,{animate:true,duration:.6});
+  updateNav();checkAhead(kmh);recordPos(p,kmh);
+  if(TT&&Date.now()-incAt>180000)fetchIncidents([lat-.15,lng-.15,lat+.15,lng+.15]);
+  if(Date.now()-lastLive>15000&&kmh>3){lastLive=Date.now();DB.live({lat,lng,spd:Math.round(kmh),ts:Date.now()})}}
+async function startGPS(){
+  try{if(isNative&&Cap.Geolocation){await Cap.Geolocation.requestPermissions().catch(()=>null);
+      await Cap.Geolocation.watchPosition({enableHighAccuracy:true,maximumAge:1000,timeout:15000},pos=>{if(demo.on||!pos)return;const c=pos.coords;onPos(c.latitude,c.longitude,c.speed,c.heading)});return}}catch(e){}
+  if(!navigator.geolocation){toast("الجهاز مش بيدعم الـ GPS");return}
+  navigator.geolocation.watchPosition(pos=>{if(demo.on)return;const c=pos.coords;onPos(c.latitude,c.longitude,c.speed,c.heading)},
+    err=>{if(err.code===1)toast("اسمح للتطبيق باستخدام الموقع من الإعدادات");else if(!me)toast("مستني إشارة الـ GPS…")},{enableHighAccuracy:true,maximumAge:1000,timeout:15000})}
+function keepAwake(on){try{if(Cap.KeepAwake)on?Cap.KeepAwake.keepAwake():Cap.KeepAwake.allowSleep()}catch(e){}}
+
+/* ================= demo drive ================= */
+const demo={on:false,timer:null};
+const DEMO_PATH=[[30.0444,31.2357],[30.0478,31.2336],[30.0512,31.2313],[30.0556,31.2290],[30.0601,31.2275],[30.0632,31.2262],[30.0627,31.2224],[30.0615,31.2190],[30.0601,31.2158],[30.0585,31.2125],[30.0566,31.2096],[30.0547,31.2072]];
+function demoFallback(){return [finishRoute({pts:DEMO_PATH,len:0,dur:0,delay:0,src:"demo",steps:[{loc:DEMO_PATH[0],name:"كورنيش النيل",type:"depart",text:"ابدأ على كورنيش النيل",arrow:"straight"},{loc:DEMO_PATH[5],name:"كوبري 15 مايو",turn:true,text:"خش شمال على كوبري 15 مايو",arrow:"left"},{loc:DEMO_PATH[9],name:"شارع 26 يوليو",turn:true,text:"خش يمين على شارع 26 يوليو",arrow:"right"},{loc:DEMO_PATH[11],name:"",type:"arrive",text:"وصلت لوجهتك",arrow:"arrive"}]})].map(r=>{r.dur=r.len/9;return r})}
+async function startDemo(){closeSheets();endNav();demo.on=true;keepAwake(true);toast("🚗 جولة تجريبية: من التحرير للزمالك");
+  const from=DEMO_PATH[0],to=DEMO_PATH[DEMO_PATH.length-1];onPos(from[0],from[1],0,0);
+  let rs;try{rs=await getRoutes(from,to)}catch(e){rs=demoFallback()}
+  const pts0=rs[0].pts,at=f=>pts0[Math.min(pts0.length-1,Math.floor(pts0.length*f))];
+  if(DB.mode==="local"){[["police",.25],["accident",.5],["radar",.72]].forEach(([t,f])=>{const p=at(f);DB.reports["demo_"+t]={t,lat:p[0],lng:p[1],ts:Date.now()-6*60000,up:3,down:0,by:"demo",demo:1}});drawReports()}
+  DB.drivers={};for(let i=0;i<14;i++){const p=at(Math.random());DB.drivers["d"+i]={lat:p[0]+(Math.random()-.5)*.002,lng:p[1]+(Math.random()-.5)*.002,spd:[8,25,55][i%3],ts:Date.now()}}drawDrivers();
+  ROUTES=analyze(rs);sel=ROUTES.findIndex(r=>r.best);dest=to;destName="الزمالك";
+  $("rName").textContent="🏁 الزمالك";$("rSub").textContent=`${ROUTES.length} ${ROUTES.length>1?"طرق":"طريق"} · جولة تجريبية`;drawOptions();$("routes").style.display="block";$("top").style.display="none";
+  map.fitBounds(L.latLngBounds(ROUTES.flatMap(r=>r.pts)),{paddingTopLeft:[40,60],paddingBottomRight:[40,380]});
+  await new Promise(r=>setTimeout(r,3500));if(!demo.on)return;R0=ROUTES[sel];startNav();
+  const pts=R0.pts;let s=0,seg=1;const step=()=>{if(!demo.on)return;const kmh=45+Math.sin(Date.now()/4000)*20,v=kmh/3.6;s+=v*2;
+    while(seg<pts.length&&R0&&R0.cum[seg]<s)seg++;if(!R0||seg>=pts.length){stopDemo();return}
+    const a=pts[seg-1],b=pts[seg],t=(s-R0.cum[seg-1])/Math.max(1,R0.cum[seg]-R0.cum[seg-1]);onPos(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,v,bearing(a,b));
+    demo.timer=setTimeout(step,500)};step()}
+function stopDemo(){demo.on=false;clearTimeout(demo.timer);for(const k of Object.keys(DB.reports))if(DB.reports[k].demo)delete DB.reports[k];drawReports();DB.drivers={};drawDrivers();keepAwake(false)}
+$("btnDemo").onclick=startDemo;
+
+/* ================= start ================= */
+$("btnStart").onclick=()=>{$("splash").style.display="none";startGPS();say("أهلاً بيك في مسار. دوس على الميكروفون وقولي رايح فين")};
+$("btnStartDemo").onclick=()=>{$("splash").style.display="none";startDemo()};
+try{if(Cap.App)Cap.App.addListener("backButton",()=>{if(document.querySelector(".sheet.on"))closeSheets();else if(nav||ROUTES.length)endNav(true);else Cap.App.exitApp()})}catch(e){}
+DB.init();setInterval(drawReports,60000);
+window.__masar={onPos,DB,planRoute,startDemo,handleVoice,said,finishTrip,get ROUTES(){return ROUTES},get TRIP(){return TRIP}};
+}
+</script>
+</body>
+</html>
