@@ -3,6 +3,8 @@ on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -25,3 +27,9 @@ jobs:
         with:
           name: Masar-APK
           path: Masar.apk
+      - name: Publish APK as a direct download (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Masar.apk --title "Masar · مسار (latest build)" --notes "Download Masar.apk below and install it on Android. © 2026 Techno Logic — Haytham Elsaadany — 01223999366 · 01066774623" --latest
